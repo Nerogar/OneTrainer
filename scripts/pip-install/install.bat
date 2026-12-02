@@ -247,7 +247,7 @@ echo.
 echo %CYAN%Checking CUDA availability...%RESET%
 python -c "import torch,sys; sys.exit(0 if torch.cuda.is_available() else 1)"
 if errorlevel 1 (
-  call :die "CUDA unavailable. Check PyTorch and NVIDIA driver compatibility. For AMD GPUs, run pixi install --locked -e rocm."
+  call :die "CUDA unavailable. Check PyTorch and NVIDIA driver compatibility. For AMD GPUs, run pixi install --locked -e rocm. For Intel GPUs, run pixi install --locked -e xpu"
   exit /b 1
 )
 echo %GRN%CUDA is available.%RESET%

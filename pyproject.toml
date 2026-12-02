@@ -125,6 +125,16 @@ rocm = [
   "triton-windows>=3.9.0.post30,<3.10; sys_platform == 'win32'",
 ]
 
+xpu = [
+  # pytorch
+  "torch[xpu]==2.15.0",
+  "torchvision[xpu]==0.29.2",
+  "onnxruntime==1.32.0",
+
+  # optimizers
+  "bitsandbytes==0.50.2",
+]
+
 [tool.setuptools]
 packages = []
 
@@ -175,10 +185,12 @@ platforms = [
     { name = "linux-cuda13", subdir = "linux-64", glibc = "2.34", cuda = "13.0" },
     { name = "linux-cuda12", subdir = "linux-64", glibc = "2.34", cuda = "12.6" },
     { name = "linux-rocm", subdir = "linux-64", glibc = "2.34", amdgpu = true },
+    { name = "linux-xpu", subdir = "linux-64", glibc = "2.34" },
     { name = "linux-generic", subdir = "linux-64", glibc = "2.34" },
     { name = "win-cuda13", subdir = "win-64", cuda = "13.0" },
     { name = "win-cuda12", subdir = "win-64", cuda = "12.6" },
     { name = "win-rocm", subdir = "win-64", amdgpu = true },
+    { name = "win-xpu", subdir = "win-64" },
     { name = "win-generic", subdir = "win-64" },
     { name = "macos-generic", subdir = "osx-arm64", macos = "26.0" },
 ]
@@ -210,8 +222,19 @@ extra-index-urls = [{ url = "https://download.pytorch.org/whl/cu126", exclude-ne
 [tool.pixi.feature.rocm]
 platforms = ["linux-rocm", "win-rocm"]
 
+[tool.pixi.feature.xpu]
+platforms = ["linux-xpu", "win-xpu"]
+
+[tool.pixi.feature.xpu.activation.env]
+PYTHONNOUSERSITE = "1"
+PYTHONPATH = ""
+LD_LIBRARY_PATH = ""
+
 [tool.pixi.feature.rocm.pypi-options]
 extra-index-urls = [{ url = "https://nightly.repo.amd.com/rocm/whl-next/", exclude-newer = "0d" }]
+
+[tool.pixi.feature.xpu.pypi-options]
+extra-index-urls = [{ url = "https://download.pytorch.org/whl/xpu", exclude-newer = "0d" }]
 
 [tool.pixi.feature.cpu]
 platforms = ["linux-generic", "win-generic", "macos-generic"]
@@ -244,3 +267,4 @@ cpu = ["cpu"]
 cuda13 = ["cuda13"]
 cuda12 = ["cuda12"]
 rocm = ["rocm"]
+xpu = ["xpu"]
