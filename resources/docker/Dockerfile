@@ -1,5 +1,5 @@
 #To build, run
-#    docker build -t <image-name> . -f resources/docker/Dockerfile --build-arg OT_PLATFORM=[cpu|cuda12|cuda13|rocm] --no-cache-filter=final
+#    docker build -t <image-name> . -f resources/docker/Dockerfile --build-arg OT_PLATFORM=[cpu|cuda12|cuda13|rocm|xpu] --no-cache-filter=final
 #    docker tag <image-name> <dockerhub-username>/<repository-name>:<tag>
 #    docker push <dockerhub-username>/<repository-name>:<tag>
 

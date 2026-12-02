@@ -81,6 +81,19 @@ function run_cmd {
     "$@"
 }
 
+function has_intel_gpu {
+    local vendor
+
+    for vendor in /sys/class/drm/renderD*/device/vendor; do
+        if [[ -r "$vendor" ]] &&
+           [[ "$(cat "$vendor")" == "0x8086" ]]; then
+            return 0
+        fi
+    done
+
+    return 1
+}
+
 function get_platform {
     # NOTE: The user can override our platform detection via the environment.
     local platform="${OT_PLATFORM}"
@@ -109,6 +122,9 @@ function get_platform {
         elif [[ -e "/dev/kfd" ]]; then
             # AMD graphics.
             platform="rocm"
+        elif has_intel_gpu; then
+            # Intel GPU:
+            platform="xpu"
         else
             # No GPU acceleration.
             platform="cpu"
