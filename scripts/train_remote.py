@@ -84,28 +84,26 @@ def main():
         command_thread = threading.Thread(target=command_thread_function,args=(commands,args.command_path,stop_event))
         command_thread.start()
 
-    try:
-        trainer.start()
-        trainer.train()
-
-    except Exception:
-        # print the traceback before end() runs. end() saves the final model, which takes long enough that a log
-        # ending on its "Saving ..." line is indistinguishable from a clean stop until the traceback finally
-        # appears after it.
-        traceback.print_exc()
-        raise
-
-    finally:
+    with trainer.tensorboard_manager.training_session(train_config):
         try:
-            if args.command_path:
-                stop_event.set()
-                close_pipe(args.command_path)
-                command_thread.join()
+            trainer.start()
+            trainer.train()
+
+        except Exception:
+            # print the traceback before end() runs. end() saves the final model, which takes long enough that a log
+            # ending on its "Saving ..." line is indistinguishable from a clean stop until the traceback finally
+            # appears after it.
+            traceback.print_exc()
+            raise
+
         finally:
             try:
-                trainer.end()
+                if args.command_path:
+                    stop_event.set()
+                    close_pipe(args.command_path)
+                    command_thread.join()
             finally:
-                trainer.stop_tensorboard()
+                trainer.end()
 
 
 

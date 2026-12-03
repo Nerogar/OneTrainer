@@ -109,13 +109,16 @@ class TensorboardManager:
 
     _UI_WATCH_FIELDS = ("tensorboard_mode", "workspace_dir", "tensorboard_expose", "tensorboard_port")
 
-    def __init__(self, *, persistent: bool = False):
+    def __init__(self, *, persistent: bool = False, error_restart_delay: float = 5.0):
         self.persistent = persistent
+        self.error_restart_delay = error_restart_delay
         self._lock = threading.RLock()
         self._process: TensorboardProcess | None = None
         self._settings: tuple[str, int, bool] | None = None
         self._training = False
         self._tunnel_active = False
+        self._restart_timer: threading.Timer | None = None
+        self._is_shutdown = False
 
     @property
     def process(self) -> TensorboardProcess | None:
@@ -169,6 +172,28 @@ class TensorboardManager:
             self._process = None
             self._settings = None
 
+    def _cancel_restart_timer(self):
+        timer = self._restart_timer
+        self._restart_timer = None
+        if timer is not None:
+            timer.cancel()
+
+    def _schedule_restart(self, config: "TrainConfig"):
+        self._cancel_restart_timer()
+        delay = max(0.0, self.error_restart_delay)
+
+        def _restart():
+            with self._lock:
+                if self._is_shutdown or self._restart_timer is not timer:
+                    return
+                self._restart_timer = None
+                self._reconcile(config)
+
+        timer = threading.Timer(delay, _restart)
+        timer.daemon = True
+        self._restart_timer = timer
+        timer.start()
+
     def _reconcile(self, config: "TrainConfig"):
         if self._should_run(config):
             self._ensure_running(config)
@@ -177,24 +202,47 @@ class TensorboardManager:
 
     def sync(self, config: "TrainConfig"):
         with self._lock:
+            if self._is_shutdown:
+                return
+            self._cancel_restart_timer()
             self._reconcile(config)
 
     def begin_training(self, config: "TrainConfig", *, use_tunnel: bool = False):
         with self._lock:
+            self._is_shutdown = False
+            self._cancel_restart_timer()
             self._training = True
             self._tunnel_active = use_tunnel and config.tensorboard_mode != TensorboardMode.OFF
             self._reconcile(config)
 
-    def end_training(self, config: "TrainConfig"):
+    def end_training(self, config: "TrainConfig", *, failed: bool = False):
         with self._lock:
             self._training = False
             self._tunnel_active = False
-            self._reconcile(config)
+            self._cancel_restart_timer()
+            if failed:
+                self._stop_process()
+                if not self._is_shutdown and self._should_run(config):
+                    self._schedule_restart(config)
+            else:
+                self._reconcile(config)
+
+    @contextlib.contextmanager
+    def training_session(self, config: "TrainConfig"):
+        try:
+            yield
+        except BaseException:
+            self.end_training(config, failed=True)
+            raise
+        else:
+            self.end_training(config, failed=False)
 
     def shutdown(self):
         with self._lock:
+            self._is_shutdown = True
             self._training = False
             self._tunnel_active = False
+            self._cancel_restart_timer()
             self._stop_process()
 
     def open_in_browser(self, config: "TrainConfig"):

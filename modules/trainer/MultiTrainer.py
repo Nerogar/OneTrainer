@@ -83,13 +83,16 @@ class MultiTrainer(BaseTrainer):
             tensorboard_manager=tensorboard_manager if multi.is_master() else None,
         )
         try:
-            trainer.start()
-            trainer.train()
-        except Exception:
-            traceback.print_exc()
-            raise
+            with trainer.tensorboard_manager.training_session(config):
+                try:
+                    trainer.start()
+                    trainer.train()
+                except Exception:
+                    traceback.print_exc()
+                    raise
+                finally:
+                    trainer.end()
         finally:
-            trainer.end()
             torch.distributed.destroy_process_group()
 
     def train(self):

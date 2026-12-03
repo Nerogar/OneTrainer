@@ -93,5 +93,3 @@ class BaseTrainer(
             self.config.model_type,
             self.config.training_method
         )
-    def stop_tensorboard(self):
-        self.tensorboard_manager.end_training(self.config)

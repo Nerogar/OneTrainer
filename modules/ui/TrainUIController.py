@@ -208,21 +208,29 @@ class TrainUIController:
 
         trainer = None
         try:
-            trainer = create.create_trainer(
-                self.train_config,
-                self.training_callbacks,
-                self.training_commands,
-                reattach=self.view.get_cloud_reattach(),
-                tensorboard_manager=self.tensorboard,
-            )
-            trainer.start()
-            if self.train_config.cloud.enabled:
-                self.view.sync_cloud_secrets()
+            with self.tensorboard.training_session(self.train_config):
+                try:
+                    trainer = create.create_trainer(
+                        self.train_config,
+                        self.training_callbacks,
+                        self.training_commands,
+                        reattach=self.view.get_cloud_reattach(),
+                        tensorboard_manager=self.tensorboard,
+                    )
+                    trainer.start()
+                    if self.train_config.cloud.enabled:
+                        self.view.sync_cloud_secrets()
 
-            # Reset session tracking - actual values captured on first progress callback
-            self.start_total_steps = None
-            self.start_time = time.monotonic()
-            trainer.train()
+                    # Reset session tracking - actual values captured on first progress callback
+                    self.start_total_steps = None
+                    self.start_time = time.monotonic()
+                    trainer.train()
+                finally:
+                    if self.train_config.debug_mode or os.environ.get("OT_DEBUG_PROFILES") == "1":
+                        print_fragmentation("training run, at stop")
+
+                    if trainer is not None:
+                        trainer.end()
         except Exception as e:
             if self.train_config.cloud.enabled:
                 self.view.sync_cloud_secrets()
@@ -231,20 +239,6 @@ class TrainUIController:
                 error_message = self.__report_gated_repo_error()
             else:
                 traceback.print_exc()
-        finally:
-            if self.train_config.debug_mode or os.environ.get("OT_DEBUG_PROFILES") == "1":
-                print_fragmentation("training run, at stop")
-
-            if trainer is not None:
-                try:
-                    trainer.end()
-                except Exception:
-                    error_caught = True
-                    traceback.print_exc()
-                finally:
-                    trainer.stop_tensorboard()
-            else:
-                self.tensorboard.end_training(self.train_config)
 
         # clear gpu memory
         del trainer

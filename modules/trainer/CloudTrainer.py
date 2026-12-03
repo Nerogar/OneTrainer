@@ -144,7 +144,7 @@ class CloudTrainer(BaseTrainer):
             self.error_caught=True
             raise
         finally:
-            self.stop_tensorboard()
+            self.tensorboard_manager.end_training(self.config)
 
             if self.error_caught:
                 action=self.config.cloud.on_error

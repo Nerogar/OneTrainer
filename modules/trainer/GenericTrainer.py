@@ -973,7 +973,7 @@ class GenericTrainer(BaseTrainer):
                 if self.tensorboard is not None:
                     self.tensorboard.close()
 
-                self.stop_tensorboard()
+                self.tensorboard_manager.end_training(self.config)
 
             for handle in self.grad_hook_handles:
                 handle.remove()
