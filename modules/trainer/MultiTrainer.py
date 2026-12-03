@@ -11,13 +11,20 @@ from modules.trainer.GenericTrainer import GenericTrainer
 from modules.util.callbacks.TrainCallbacks import TrainCallbacks
 from modules.util.commands.TrainCommands import TrainCommands
 from modules.util.config.TrainConfig import TrainConfig
+from modules.util.tensorboard_util import TensorboardManager
 
 import torch
 
 
 class MultiTrainer(BaseTrainer):
-    def __init__(self, config: TrainConfig, callbacks: TrainCallbacks, commands: TrainCommands):
-        super().__init__(config, callbacks, commands)
+    def __init__(
+        self,
+        config: TrainConfig,
+        callbacks: TrainCallbacks,
+        commands: TrainCommands,
+        tensorboard_manager: TensorboardManager | None = None,
+    ):
+        super().__init__(config, callbacks, commands, tensorboard_manager=tensorboard_manager)
         if config.samples_to_tensorboard:
             print("Warning: If 'Samples To Tensorboard' is enabled, only one GPU is used for sampling!")
         if not config.latent_caching:
@@ -36,7 +43,14 @@ class MultiTrainer(BaseTrainer):
                         "especially for full finetuning.\n")
 
     @staticmethod #must be static and not use __ prefix, otherwise the pickling done by torch.multiprocessing fails
-    def _train_process(spawn_rank: int, world_size: int, config_dict: dict, devices: list[torch.device], callbacks: TrainCallbacks=None):
+    def _train_process(
+        spawn_rank: int,
+        world_size: int,
+        config_dict: dict,
+        devices: list[torch.device],
+        callbacks: TrainCallbacks = None,
+        tensorboard_manager: TensorboardManager | None = None,
+    ):
         if callbacks is None:
             callbacks = TrainCallbacks()
         rank = spawn_rank + 1
@@ -62,15 +76,23 @@ class MultiTrainer(BaseTrainer):
             print("GPUs synchronized.")
 
 
-        trainer = GenericTrainer(config, callbacks, TrainCommands())
+        trainer = GenericTrainer(
+            config,
+            callbacks,
+            TrainCommands(),
+            tensorboard_manager=tensorboard_manager if multi.is_master() else None,
+        )
         try:
-            trainer.start()
-            trainer.train()
-        except Exception:
-            traceback.print_exc()
-            raise
+            with trainer.tensorboard_manager.training_session(config):
+                try:
+                    trainer.start()
+                    trainer.train()
+                except Exception:
+                    traceback.print_exc()
+                    raise
+                finally:
+                    trainer.end()
         finally:
-            trainer.end()
             torch.distributed.destroy_process_group()
 
     def train(self):
@@ -84,10 +106,22 @@ class MultiTrainer(BaseTrainer):
             devices = [torch.device(self.config.train_device, int(d)) for d in devices]
             world_size = len(devices)
 
-        workers = torch.multiprocessing.spawn(MultiTrainer._train_process, args=(world_size, config_dict, devices), nprocs=world_size - 1, join=False)
+        workers = torch.multiprocessing.spawn(
+            MultiTrainer._train_process,
+            args=(world_size, config_dict, devices, None, None),
+            nprocs=world_size - 1,
+            join=False,
+        )
 
         multi.set_global_commands(self.commands)
-        MultiTrainer._train_process(-1, world_size, config_dict, devices, callbacks=self.callbacks) #main process is rank #0
+        MultiTrainer._train_process(
+            -1,
+            world_size,
+            config_dict,
+            devices,
+            callbacks=self.callbacks,
+            tensorboard_manager=self.tensorboard_manager,
+        ) #main process is rank #0
         workers.join()
 
     def end(self):

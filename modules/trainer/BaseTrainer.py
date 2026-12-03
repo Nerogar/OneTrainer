@@ -1,4 +1,3 @@
-import os
 from abc import ABCMeta, abstractmethod
 
 from modules.model.BaseModel import BaseModel
@@ -10,7 +9,7 @@ from modules.util import create
 from modules.util.callbacks.TrainCallbacks import TrainCallbacks
 from modules.util.commands.TrainCommands import TrainCommands
 from modules.util.config.TrainConfig import TrainConfig, prepare_run_name
-from modules.util.tensorboard_util import TensorboardProcess
+from modules.util.tensorboard_util import TensorboardManager
 from modules.util.TimedActionMixin import TimedActionMixin
 from modules.util.TrainProgress import TrainProgress
 
@@ -22,13 +21,22 @@ class BaseTrainer(
     metaclass=ABCMeta,
 ):
 
-    tensorboard_subprocess: TensorboardProcess
+    tensorboard_manager: TensorboardManager
 
-    def __init__(self, config: TrainConfig, callbacks: TrainCallbacks, commands: TrainCommands):
+    def __init__(
+        self,
+        config: TrainConfig,
+        callbacks: TrainCallbacks,
+        commands: TrainCommands,
+        tensorboard_manager: TensorboardManager | None = None,
+    ):
         super().__init__()
         self.config = config
         self.callbacks = callbacks
         self.commands = commands
+        self.tensorboard_manager = (
+            tensorboard_manager if tensorboard_manager is not None else TensorboardManager(persistent=False)
+        )
         self.train_device = torch.device(self.config.train_device)
         self.temp_device = torch.device(self.config.temp_device)
         self.config.run_name = prepare_run_name(
@@ -85,23 +93,3 @@ class BaseTrainer(
             self.config.model_type,
             self.config.training_method
         )
-    def _start_tensorboard(self):
-        tensorboard_log_dir = os.path.join(self.config.workspace_dir, "tensorboard")
-
-        tensorboard_args = [
-            "--logdir",
-            tensorboard_log_dir,
-            "--port",
-            str(self.config.tensorboard_port),
-            "--samples_per_plugin=images=100,scalars=10000",
-        ]
-
-        if self.config.tensorboard_expose:
-            tensorboard_args.append("--bind_all")
-        else:
-            tensorboard_args.append("--host=localhost")
-
-        self.tensorboard_subprocess = TensorboardProcess(tensorboard_args)
-
-    def _stop_tensorboard(self):
-        self.tensorboard_subprocess.kill()

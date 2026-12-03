@@ -46,16 +46,16 @@ def main():
 
     trainer = create.create_trainer(train_config, callbacks, commands)
 
-    trainer.start()
-
     canceled = False
-    try:
-        trainer.train()
-    except KeyboardInterrupt:
-        canceled = True
+    with trainer.tensorboard_manager.training_session(train_config):
+        try:
+            trainer.start()
+            trainer.train()
+        except KeyboardInterrupt:
+            canceled = True
 
-    if not canceled or train_config.backup_before_save:
-        trainer.end()
+        if not canceled or train_config.backup_before_save:
+            trainer.end()
 
     if canceled:
         raise SystemExit(1)

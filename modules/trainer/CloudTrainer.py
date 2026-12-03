@@ -13,12 +13,20 @@ from modules.util.commands.TrainCommands import TrainCommands
 from modules.util.config.TrainConfig import TrainConfig
 from modules.util.enum.CloudAction import CloudAction
 from modules.util.enum.CloudType import CloudType
+from modules.util.tensorboard_util import TensorboardManager
 
 
 class CloudTrainer(BaseTrainer):
 
-    def __init__(self, config: TrainConfig, callbacks: TrainCallbacks, commands: TrainCommands, reattach: bool=False):
-        super().__init__(config, callbacks, commands)
+    def __init__(
+        self,
+        config: TrainConfig,
+        callbacks: TrainCallbacks,
+        commands: TrainCommands,
+        reattach: bool = False,
+        tensorboard_manager: TensorboardManager | None = None,
+    ):
+        super().__init__(config, callbacks, commands, tensorboard_manager=tensorboard_manager)
         self.error_caught=False
         self.callback_thread=None
         self.sync_thread=None
@@ -29,8 +37,6 @@ class CloudTrainer(BaseTrainer):
 
         tensorboard_log_dir = os.path.join(config.workspace_dir, "tensorboard")
         os.makedirs(Path(tensorboard_log_dir).absolute(), exist_ok=True)
-        if config.tensorboard and not config.cloud.tensorboard_tunnel and not config.tensorboard_always_on:
-            super()._start_tensorboard()
 
         match config.cloud.type:
             case CloudType.RUNPOD:
@@ -40,6 +46,9 @@ class CloudTrainer(BaseTrainer):
 
     def start(self):
         try:
+            if self.config.cloud.tensorboard_tunnel:
+                self.tensorboard_manager.begin_training(self.config, use_tunnel=True)
+
             self.callbacks.on_update_status("setting up cloud")
             self.cloud.setup()
 
@@ -51,6 +60,9 @@ class CloudTrainer(BaseTrainer):
                     raise ValueError(f"a detached trainer with id {self.config.cloud.run_id} is still running. Use \"Reattach now\" to reattach to this trainer!")
                 self.callbacks.on_update_status("uploading config")
                 self.cloud.upload_config(self.commands)
+
+            if not self.config.cloud.tensorboard_tunnel:
+                self.tensorboard_manager.begin_training(self.config, use_tunnel=False)
         except:
             self.error_caught=True
             raise
@@ -114,8 +126,14 @@ class CloudTrainer(BaseTrainer):
 
     def end(self):
         try:
-            if self.config.tensorboard and not self.config.cloud.tensorboard_tunnel and not self.config.tensorboard_always_on:
-                super()._stop_tensorboard()
+            if self.stop_event is not None:
+                self.stop_event.set()
+            if self.callback_thread is not None:
+                self.callback_thread.join()
+                self.callback_thread = None
+            if self.sync_thread is not None:
+                self.sync_thread.join()
+                self.sync_thread = None
 
             if self.config.cloud.delete_workspace and not self.error_caught and not self.commands.get_stop_command():
                 self.callbacks.on_update_status("Deleting remote workspace")
@@ -126,6 +144,8 @@ class CloudTrainer(BaseTrainer):
             self.error_caught=True
             raise
         finally:
+            self.tensorboard_manager.end_training(self.config)
+
             if self.error_caught:
                 action=self.config.cloud.on_error
             elif self.commands.get_stop_command():

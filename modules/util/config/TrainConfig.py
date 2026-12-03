@@ -26,6 +26,7 @@ from modules.util.enum.ModelFormat import ModelFormat
 from modules.util.enum.ModelType import ModelType, PeftType
 from modules.util.enum.Optimizer import Optimizer
 from modules.util.enum.RunNameMode import RunNameMode
+from modules.util.enum.TensorboardMode import TensorboardMode
 from modules.util.enum.TimestepDistribution import TimestepDistribution
 from modules.util.enum.TimeUnit import TimeUnit
 from modules.util.enum.TrainingMethod import TrainingMethod
@@ -490,9 +491,8 @@ class TrainConfig(BaseConfig):
     cache_dir: str
     huggingface_cache_dir: str
     offline_mode: bool
-    tensorboard: bool
+    tensorboard_mode: TensorboardMode
     tensorboard_expose: bool
-    tensorboard_always_on: bool
     tensorboard_port: str
     validation: bool
     validation_timesteps: str
@@ -719,7 +719,7 @@ class TrainConfig(BaseConfig):
     def __init__(self, data: list[(str, Any, type, bool)]):
         super().__init__(
             data,
-            config_version=13,
+            config_version=14,
             config_migrations={
                 0: self.__migration_0,
                 1: self.__migration_1,
@@ -734,6 +734,7 @@ class TrainConfig(BaseConfig):
                 10: self.__migration_10,
                 11: self.__migration_11,
                 12: self.__migration_12,
+                13: self.__migration_13,
             }
         )
 
@@ -1039,6 +1040,19 @@ class TrainConfig(BaseConfig):
         migrated_data.setdefault("oft_clipped_norm", None)
         return migrated_data
 
+    def __migration_13(self, data: dict) -> dict:
+        migrated_data = data.copy()
+        tensorboard = migrated_data.pop("tensorboard", True)
+        tensorboard_always_on = migrated_data.pop("tensorboard_always_on", False)
+        if "tensorboard_mode" not in migrated_data:
+            if tensorboard_always_on:
+                migrated_data["tensorboard_mode"] = str(TensorboardMode.ALWAYS_ON)
+            elif tensorboard:
+                migrated_data["tensorboard_mode"] = str(TensorboardMode.TRAIN_ONLY)
+            else:
+                migrated_data["tensorboard_mode"] = str(TensorboardMode.OFF)
+        return migrated_data
+
     def model_part_configs(self) -> list[TrainModelPartConfig]:
         # the per-part configs for the components this model_type actually has. Avoids "phantom" parts whose
         # fields keep their defaults (train=True) or migrated offload values but don't exist in the model.
@@ -1233,9 +1247,8 @@ class TrainConfig(BaseConfig):
         data.append(("cache_dir", "workspace-cache/run", str, False))
         data.append(("huggingface_cache_dir", "", str, False))
         data.append(("offline_mode", False, bool, False))
-        data.append(("tensorboard", True, bool, False))
+        data.append(("tensorboard_mode", TensorboardMode.TRAIN_ONLY, TensorboardMode, False))
         data.append(("tensorboard_expose", False, bool, False))
-        data.append(("tensorboard_always_on", False, bool, False))
         data.append(("tensorboard_port", 6006, int, False))
         data.append(("validation", False, bool, False))
         data.append(("validation_timesteps", "499", str, False))
