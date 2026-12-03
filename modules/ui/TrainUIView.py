@@ -368,9 +368,8 @@ class TrainView(BaseTrainUIView, QMainWindow, metaclass=QtABCMeta):
         self._profiling_controller = ProfilingWindowController()
         self.profiling_window = self._profiling_controller.create_window(self, ProfilingWindowView)
 
-        self.controller._check_start_always_on_tensorboard()
-        self.workspace_dir_trace_id = self.ui_state.add_var_trace(
-            "workspace_dir", self.controller._on_workspace_dir_change_trace
+        self._unbind_tensorboard = self.controller.tensorboard.bind_ui_state(
+            self.ui_state, self.controller.train_config
         )
         self.window_settings = MainWindowSettings(self, self.tabview, self._tab_widgets, QSettings())
         self.window_settings.restore()
@@ -385,8 +384,8 @@ class TrainView(BaseTrainUIView, QMainWindow, metaclass=QtABCMeta):
             event.ignore()
             return
         self.top_bar_component.save_default()
-        self.controller._stop_always_on_tensorboard()
-        self.ui_state.remove_var_trace("workspace_dir", self.workspace_dir_trace_id)
+        self._unbind_tensorboard()
+        self.controller.tensorboard.shutdown()
         self.window_settings.save()
         event.accept()
 
@@ -503,11 +502,7 @@ class TrainView(BaseTrainUIView, QMainWindow, metaclass=QtABCMeta):
         return tab_page
 
     def _configure_general_frame(self, frame):
-        controller = GeneralTabController(
-            local_gpu_count=self.controller._local_gpu_count,
-            on_workspace_dir_change=self.controller._on_workspace_dir_change,
-            on_always_on_tensorboard_toggle=self.controller._on_always_on_tensorboard_toggle,
-        )
+        controller = GeneralTabController(local_gpu_count=self.controller._local_gpu_count)
         self.general_tab = GeneralTabView(frame, controller, self.ui_state)
         lo = pyside6_components._layout(frame)
         lo.setColumnStretch(0, 1)
@@ -664,6 +659,7 @@ class TrainView(BaseTrainUIView, QMainWindow, metaclass=QtABCMeta):
             self.general_tab.refresh_availability()
         if self.additional_embeddings_tab:
             self.additional_embeddings_tab.refresh_ui()
+        self.controller.tensorboard.sync(self.controller.train_config)
 
     def _set_training_button_style(self, mode: str):
         if not self.training_button:

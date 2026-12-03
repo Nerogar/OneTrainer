@@ -3,6 +3,7 @@ from functools import partial
 from modules.ui.GeneralTabController import GeneralTabController
 from modules.util.enum.GradientReducePrecision import GradientReducePrecision
 from modules.util.enum.PathIOType import PathIOType
+from modules.util.enum.TensorboardMode import TensorboardMode
 from modules.util.ui import pyside6_components
 from modules.util.ui.pyside6_util import fit_form, get_theme_controller
 from modules.util.ui.validation_helpers import validate_validation_timesteps
@@ -19,7 +20,7 @@ class BaseGeneralTabView:
         field = partial(self.components.labeled_field, frame, ui_state)
         field(start_row, self.components.path_entry, "workspace_dir", "Workspace Directory",
               "The directory where all files of this training run are saved",
-              mode="dir", command=controller.on_workspace_dir_change, io_type=PathIOType.OUTPUT)
+              mode="dir", io_type=PathIOType.OUTPUT)
 
         field(start_row + 1, self.components.path_entry, "cache_dir", "Cache Directory",
               "The directory where cached data is saved",
@@ -44,20 +45,28 @@ class BaseGeneralTabView:
 
     def _build_tensorboard(self, frame, controller, ui_state, start_row: int = 0) -> int:
         field = partial(self.components.labeled_field, frame, ui_state)
-        field(start_row, self.components.switch, "tensorboard", "Tensorboard",
-              "Starts the Tensorboard Web UI during training")
+        field(
+            start_row,
+            self.components.options_kv,
+            "tensorboard_mode",
+            "Tensorboard",
+            "Off: Do not start Tensorboard\n"
+            "Train Only: Start Tensorboard during training and stop it when training ends\n"
+            "Always On: Keep Tensorboard running continuously without restarting between runs",
+            values=[
+                ("Off", TensorboardMode.OFF),
+                ("Train Only", TensorboardMode.TRAIN_ONLY),
+                ("Always On", TensorboardMode.ALWAYS_ON),
+            ],
+        )
 
-        field(start_row + 1, self.components.switch, "tensorboard_always_on", "Always-On Tensorboard",
-              "Keep Tensorboard accessible even when not training. Useful for monitoring completed training sessions.",
-              command=controller.on_always_on_tensorboard_toggle)
-
-        field(start_row + 2, self.components.switch, "tensorboard_expose", "Expose Tensorboard",
+        field(start_row + 1, self.components.switch, "tensorboard_expose", "Expose Tensorboard",
               "Exposes Tensorboard Web UI to all network interfaces (makes it accessible from the network)")
 
-        field(start_row + 3, self.components.entry, "tensorboard_port", "Tensorboard Port",
+        field(start_row + 2, self.components.entry, "tensorboard_port", "Tensorboard Port",
               "Port to use for Tensorboard link",
               max_width=6)
-        return start_row + 4
+        return start_row + 3
 
     def _build_validation(self, frame, controller, ui_state):
         field = partial(self.components.labeled_field, frame, ui_state)

@@ -10,6 +10,7 @@ from modules.util.config.TrainConfig import (
     TrainConfig,
     get_output_model_destination,
 )
+from modules.util.enum.TensorboardMode import TensorboardMode
 from modules.util.time_util import get_string_timestamp
 
 
@@ -26,7 +27,7 @@ class BaseCloud(metaclass=ABCMeta):
         if (self.config.cloud.install_onetrainer or self.config.cloud.update_onetrainer) and not self.can_reattach():
             self._install_onetrainer(update=self.config.cloud.update_onetrainer)
 
-        if self.config.cloud.tensorboard_tunnel:
+        if self.config.cloud.tensorboard_tunnel and self.config.tensorboard_mode != TensorboardMode.OFF:
             self._make_tensorboard_tunnel()
 
     def download_output_model(self, local_output_dir: str):

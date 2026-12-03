@@ -96,12 +96,16 @@ def main():
         raise
 
     finally:
-        if args.command_path:
-            stop_event.set()
-            close_pipe(args.command_path)
-            command_thread.join()
-
-        trainer.end()
+        try:
+            if args.command_path:
+                stop_event.set()
+                close_pipe(args.command_path)
+                command_thread.join()
+        finally:
+            try:
+                trainer.end()
+            finally:
+                trainer.stop_tensorboard()
 
 
 
