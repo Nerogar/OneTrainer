@@ -29,7 +29,7 @@ class MultiplicativeDropoutLayer(nn.Module):
             # This 'stochastic_mask' has 1s for blocks to keep, and 0s for blocks to replace with Identity.
             stochastic_mask = torch.empty(D, 1, 1, device=x.device, dtype=x.dtype).bernoulli_(p=keep_prob)
 
-            eye_matrix = torch.eye(H, device=x.device, dtype=x.dtype).repeat(D, 1, 1)
+            eye_matrix = torch.eye(H, device=x.device, dtype=x.dtype).unsqueeze(0)
 
             x = stochastic_mask * x + (1 - stochastic_mask) * eye_matrix
 
@@ -143,14 +143,14 @@ class OFTRotationModule(nn.Module):
             Q_skew = Q_skew * (max_norm / torch.clamp(sigma, min=max_norm))
 
         if use_matrix_exp:
-            eye_matrix = torch.eye(block_size, device=Q.device, dtype=Q.dtype).repeat(b, 1, 1)
+            eye_matrix = torch.eye(block_size, device=Q.device, dtype=Q.dtype).unsqueeze(0)
             Q_squared = torch.bmm(Q_skew, Q_skew)
             c = 4.0 - 2.0 * math.sqrt(2.0)
             d = 6.0 - 4.0 * math.sqrt(2.0)
             inner = eye_matrix * 2.0 + Q_skew * c + Q_squared * d
             R = eye_matrix + Q_skew * 2.0 + torch.bmm(Q_squared, inner)
         elif use_cayley_neumann:
-            eye_matrix = torch.eye(block_size, device=Q.device, dtype=Q.dtype).repeat(b, 1, 1)
+            eye_matrix = torch.eye(block_size, device=Q.device, dtype=Q.dtype).unsqueeze(0)
             Q_squared = torch.bmm(Q_skew, Q_skew)
             # inner = 2I + 2Q + Q^2
             inner = eye_matrix * 2.0 + Q_skew * 2.0 + Q_squared
