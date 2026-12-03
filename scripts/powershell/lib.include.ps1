@@ -125,7 +125,7 @@ function Get-OrUpdatePixi {
     param([Parameter(Position = 0)][string]$Action)
     if (-not (Test-CommandExists "pixi")) {
         Write-OTDebug "pixi not found, attempting prepend to PATH."
-        $pixiBinDir = Join-Path "$env:USERPROFILE" .pixi bin
+        $pixiBinDir = Join-Path "$env:USERPROFILE" ".pixi\bin"
         $env:Path = "$pixiBinDir;$env:PATH"
     }
     if (Test-CommandExists "pixi") {
