@@ -58,6 +58,7 @@ class BaseGeneralTabView:
                 ("Train Only", TensorboardMode.TRAIN_ONLY),
                 ("Always On", TensorboardMode.ALWAYS_ON),
             ],
+            fit_to_selection=True,
         )
 
         field(start_row + 1, self.components.switch, "tensorboard_expose", "Expose Tensorboard",

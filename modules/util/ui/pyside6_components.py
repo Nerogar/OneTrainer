@@ -1062,6 +1062,8 @@ def options_kv(
         var_name: str,
         command: Callable[[Any], None] | None = None,
         sticky: str = "new",
+        *,
+        fit_to_selection: bool = False,
 ) -> QComboBox:
     var = ui_state.get_var(var_name)
     keys = [key for key, _ in values]
@@ -1099,7 +1101,7 @@ def options_kv(
                 break
         _updating = False
 
-    combo = NoScrollComboBox(master)
+    combo = SelectedTextComboBox(master) if fit_to_selection else NoScrollComboBox(master)
     combo.addItems(keys)
     # set initial display from current var value
     for k, v in values:
