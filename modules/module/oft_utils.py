@@ -189,7 +189,7 @@ class OFTRotationModule(nn.Module):
         orth_rotate = orth_rotate.to(x_reshaped.dtype)
 
         if self.block_share:
-            orth_rotate = orth_rotate.repeat(rank, 1, 1)
+            orth_rotate = orth_rotate.expand(rank, -1, -1)
             x_rotated_reshaped = torch.einsum("...rk,rkc->...rc", x_reshaped, orth_rotate)
         else:
             x_rotated_reshaped = torch.einsum("...rk,rkc->...rc", x_reshaped, orth_rotate)
