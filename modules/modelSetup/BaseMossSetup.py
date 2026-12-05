@@ -2,7 +2,7 @@ from abc import ABCMeta
 from random import Random
 
 import modules.util.multi_gpu_util as multi
-from modules.model.MossModel import MossModel, MossModelEmbedding
+from modules.model.MossModel import MossModel
 from modules.modelSetup.BaseModelSetup import BaseModelSetup
 from modules.modelSetup.mixin.ModelSetupDebugMixin import ModelSetupDebugMixin
 from modules.modelSetup.mixin.ModelSetupDiffusionLossMixin import ModelSetupDiffusionLossMixin
@@ -13,7 +13,7 @@ from modules.util.checkpointing_util import (
     enable_checkpointing_for_moss_encoder_layers,
     enable_checkpointing_for_moss_transformer,
 )
-from modules.util.config.TrainConfig import TrainConfig, TrainEmbeddingConfig
+from modules.util.config.TrainConfig import TrainConfig
 from modules.util.TrainProgress import TrainProgress
 
 import torch
@@ -72,7 +72,6 @@ class BaseMossSetup(
                 tokens_mask=batch.get("tokens_mask"),
                 text_encoder_output=batch.get('text_encoder_hidden_state'),
                 text_encoder_dropout_probability=config.text_encoder.dropout_probability if not deterministic else None,
-                caption_texts=batch.get('prompt'),
             )
 
             latent_image = batch['latent_image']
@@ -146,96 +145,6 @@ class BaseMossSetup(
             train_device=self.train_device,
             sigmas=model.noise_scheduler.sigmas,
         ).mean()
-
-    def _create_new_append_token(
-            self,
-            model: MossModel,
-            embedding_config: TrainEmbeddingConfig,
-            train_dtype: torch.dtype,
-    ) -> Tensor:
-        model.materialize_only("text_encoder")
-
-        with torch.no_grad():
-            encoded, _ = model.encode_text(
-                text=embedding_config.initial_embedding_text,
-                train_device=self.train_device,
-                apply_append_tokens=False,
-            )
-            vector = encoded[0].detach()
-
-        token_count = embedding_config.token_count if embedding_config.token_count is not None else vector.shape[0]
-        if vector.shape[0] < token_count:
-            # pad with the encoding of '*' up to the requested token count
-            with torch.no_grad():
-                pad_encoded, _ = model.encode_text(
-                    text="*",
-                    train_device=self.train_device,
-                    apply_append_tokens=False,
-                )
-            pad_vector = pad_encoded[0].detach()
-            vector = torch.cat([vector, pad_vector.expand(token_count - vector.shape[0], -1)], dim=0)
-        else:
-            vector = vector[:token_count]
-
-        result = vector.to(device=self.train_device, dtype=train_dtype).requires_grad_(True)
-
-        model.evict("text_encoder")
-
-        return result
-
-    def _setup_embeddings(
-            self,
-            model: MossModel,
-            config: TrainConfig,
-    ):
-        train_dtype = model.train_dtype.torch_dtype()
-
-        additional_embeddings = []
-        for embedding_config in config.all_embedding_configs():
-            embedding_state = model.embedding_state_dicts.get(embedding_config.uuid, None)
-            token_count = embedding_config.token_count or 1
-
-            if embedding_state is None:
-                append_token = self._create_new_append_token(model, embedding_config, train_dtype)
-            else:
-                embedding_state = embedding_state.get("moss", None)
-
-                if embedding_state is not None:
-                    append_token = embedding_state.to(
-                        dtype=train_dtype,
-                        device=self.train_device,
-                    ).detach().requires_grad_(True)
-                else:
-                    append_token = self._create_new_append_token(model, embedding_config, train_dtype)
-
-            embedding = MossModelEmbedding(
-                embedding_config.uuid,
-                embedding_config.placeholder,
-                token_count,
-            )
-            embedding.append_token = append_token
-            embedding.vector = append_token  # alias so BaseModelEmbedding.append_embed_token can gate on the trigger word
-            model.append_tokens[embedding_config.uuid] = append_token
-
-            if embedding_config.uuid == config.embedding.uuid:
-                model.embedding = embedding
-            else:
-                additional_embeddings.append(embedding)
-
-        model.additional_embeddings = additional_embeddings
-
-    def _setup_embeddings_requires_grad(
-            self,
-            model: MossModel,
-            config: TrainConfig,
-    ):
-        for embedding, embedding_config in zip(model.all_embeddings(),
-                                               config.all_embedding_configs(), strict=True):
-            train_embedding = \
-                embedding_config.train \
-                and config.text_encoder.train_embedding \
-                and not self.stop_embedding_training_elapsed(embedding_config, model.train_progress)
-            model.append_tokens[embedding.uuid].requires_grad_(train_embedding)
 
     def prepare_text_caching(self, model: MossModel, config: TrainConfig):
         if not config.train_text_encoder_or_embedding():

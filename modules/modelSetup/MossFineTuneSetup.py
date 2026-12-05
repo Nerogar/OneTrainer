@@ -6,7 +6,7 @@ from modules.util.config.TrainConfig import TrainConfig
 from modules.util.enum.ModelType import ModelType
 from modules.util.enum.TrainingMethod import TrainingMethod
 from modules.util.ModuleFilter import ModuleFilter
-from modules.util.NamedParameterGroup import NamedParameterGroup, NamedParameterGroupCollection
+from modules.util.NamedParameterGroup import NamedParameterGroupCollection
 from modules.util.optimizer_util import init_model_parameters
 from modules.util.TrainProgress import TrainProgress
 
@@ -27,18 +27,6 @@ class MossFineTuneSetup(
             freeze=ModuleFilter.create(config), debug=config.debug_mode,
         )
 
-        if config.text_encoder.train_embedding:
-            for embedding, embedding_config in zip(model.all_embeddings(),
-                                                    config.all_embedding_configs(), strict=True):
-                if not embedding_config.train:
-                    continue
-                parameter_group_collection.add_group(NamedParameterGroup(
-                    unique_name=f"embeddings/{embedding.uuid}",
-                    display_name=f"embeddings/{embedding.placeholder}",
-                    parameters=[model.append_tokens[embedding.uuid]],
-                    learning_rate=config.embedding_learning_rate,
-                ))
-
         return parameter_group_collection
 
     def __setup_requires_grad(
@@ -46,7 +34,6 @@ class MossFineTuneSetup(
             model: MossModel,
             config: TrainConfig,
     ):
-        self._setup_embeddings_requires_grad(model, config)
         self._setup_model_part_requires_grad("transformer", model.transformer, config.transformer, model.train_progress)
         model.vae.requires_grad_(False)
         model.text_encoder.requires_grad_(False)
@@ -57,8 +44,6 @@ class MossFineTuneSetup(
             model: MossModel,
             config: TrainConfig,
     ):
-        self._setup_embeddings(model, config)
-
         params = self.create_parameters(model, config)
         self.__setup_requires_grad(model, config)
         init_model_parameters(model, params, self.train_device)

@@ -6,7 +6,7 @@ from modules.util import factory
 from modules.util.config.TrainConfig import TrainConfig
 from modules.util.enum.ModelType import ModelType
 from modules.util.enum.TrainingMethod import TrainingMethod
-from modules.util.NamedParameterGroup import NamedParameterGroup, NamedParameterGroupCollection
+from modules.util.NamedParameterGroup import NamedParameterGroupCollection
 from modules.util.optimizer_util import init_model_parameters
 from modules.util.TrainProgress import TrainProgress
 
@@ -24,18 +24,6 @@ class MossLoRASetup(
 
         self._create_model_part_parameters(parameter_group_collection, "transformer", model.transformer_lora, config.transformer)
 
-        if config.text_encoder.train_embedding:
-            for embedding, embedding_config in zip(model.all_embeddings(),
-                                                    config.all_embedding_configs(), strict=True):
-                if not embedding_config.train:
-                    continue
-                parameter_group_collection.add_group(NamedParameterGroup(
-                    unique_name=f"embeddings/{embedding.uuid}",
-                    display_name=f"embeddings/{embedding.placeholder}",
-                    parameters=[model.append_tokens[embedding.uuid]],
-                    learning_rate=config.embedding_learning_rate,
-                ))
-
         return parameter_group_collection
 
     def __setup_requires_grad(
@@ -43,7 +31,6 @@ class MossLoRASetup(
             model: MossModel,
             config: TrainConfig,
     ):
-        self._setup_embeddings_requires_grad(model, config)
         model.text_encoder.requires_grad_(False)
         model.transformer.requires_grad_(False)
         model.vae.requires_grad_(False)
@@ -55,8 +42,6 @@ class MossLoRASetup(
             model: MossModel,
             config: TrainConfig,
     ):
-        self._setup_embeddings(model, config)
-
         model.transformer_lora = LoRAModuleWrapper(
             model.transformer, "transformer", config, config.layer_filter.split(","),
             fusion_spec=model.fusion_groups(), fuse=config.output_model_format.needs_qkv_fusion(),
