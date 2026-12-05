@@ -40,6 +40,8 @@ class ModelType(Enum):
 
     QWEN = 'QWEN'
 
+    QWEN_21 = 'QWEN_21'
+
     ANIMA = 'ANIMA'
     KREA_2 = 'KREA_2'
 
@@ -104,6 +106,9 @@ class ModelType(Enum):
 
     def is_qwen(self):
         return self == ModelType.QWEN
+
+    def is_qwen21(self):
+        return self == ModelType.QWEN_21
 
     def is_anima(self):
         return self == ModelType.ANIMA
@@ -179,6 +184,7 @@ class ModelType(Enum):
             or self.is_flux() \
             or self.is_chroma() \
             or self.is_qwen() \
+            or self.is_qwen21() \
             or self.is_anima() \
             or self.is_krea2() \
             or self.is_sana() \
@@ -210,7 +216,7 @@ class ModelType(Enum):
                 or self.is_hi_dream() \
                 or self.is_chroma():
             return (TrainingMethod.FINE_TUNE, TrainingMethod.LORA, TrainingMethod.EMBEDDING)
-        if self.is_qwen() or self.is_z_image() or self.is_flux_2() or self.is_ernie() \
+        if self.is_qwen() or self.is_qwen21() or self.is_z_image() or self.is_flux_2() or self.is_ernie() \
                 or self.is_anima() or self.is_krea2() or self.is_ideogram():
             return (TrainingMethod.FINE_TUNE, TrainingMethod.LORA)
         raise ValueError(f"No supported training methods defined for model type {self}")
@@ -317,6 +323,7 @@ _MODEL_PARTS: dict[ModelType, tuple[str, ...]] = {
     ModelType.HI_DREAM_FULL: ("transformer", "text_encoder", "text_encoder_2", "text_encoder_3", "text_encoder_4", "vae"),
     ModelType.CHROMA_1: ("transformer", "text_encoder", "vae"),
     ModelType.QWEN: ("transformer", "text_encoder", "vae"),
+    ModelType.QWEN_21: ("transformer", "text_encoder", "vae"),
     ModelType.KREA_2: ("transformer", "text_encoder", "vae"),
     ModelType.Z_IMAGE: ("transformer", "text_encoder", "vae"),
     ModelType.ERNIE: ("transformer", "text_encoder", "vae"),
@@ -352,6 +359,7 @@ _TRAINABLE_PARTS: dict[ModelType, tuple[str, ...]] = {
     ModelType.HI_DREAM_FULL: ("transformer", "text_encoder", "text_encoder_2", "text_encoder_3", "text_encoder_4"),
     ModelType.CHROMA_1: ("transformer", "text_encoder"),
     ModelType.QWEN: ("transformer", "text_encoder"),
+    ModelType.QWEN_21: ("transformer", "text_encoder"),
     ModelType.KREA_2: ("transformer",),
     ModelType.Z_IMAGE: ("transformer",),
     ModelType.ERNIE: ("transformer",),

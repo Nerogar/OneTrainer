@@ -59,7 +59,7 @@ class BaseTrainingTabView(ABC):
             self.__setup_flux_2_ui(column_0, column_1, column_2, controller, ui_state)
         elif model_type.is_chroma():
             self.__setup_chroma_ui(column_0, column_1, column_2, controller, ui_state)
-        elif model_type.is_qwen():
+        elif model_type.is_qwen() or model_type.is_qwen21():
             self.__setup_qwen_ui(column_0, column_1, column_2, controller, ui_state)
         elif model_type.is_anima():
             self.__setup_anima_ui(column_0, column_1, column_2, controller, ui_state)
