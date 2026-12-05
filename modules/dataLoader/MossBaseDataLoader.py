@@ -43,7 +43,11 @@ class MossBaseDataLoader(
         # MOSS prompts are wrapped in the chat template (user turn, generation prompt, thinking enabled)
         # the Qwen encoder is causal, so real-token hidden states are identical with or
         # without padding -- tokenize unpadded ('longest') to avoid encoding ~4000 pad
-        # tokens per caption, which is what makes text caching painfully slow.
+        # tokens per caption, which is what makes text caching painfully slow. The
+        # resulting variable lengths are safe: PadMaskedTokens in the output modules
+        # always pads tokens/mask/hidden state to a fixed PROMPT_MAX_LENGTH so batches
+        # can be collated, and MossModel.encode_text re-prunes to the real tokens and
+        # re-pads to the batch max before the transformer sees them.
         tokenize_prompt = Tokenize(in_name='prompt', tokens_out_name='tokens', mask_out_name='tokens_mask', tokenizer=model.tokenizer, max_token_length=PROMPT_MAX_LENGTH,
                                         apply_chat_template=_moss_chat_messages, apply_chat_template_kwargs={'add_generation_prompt': True, 'enable_thinking': True},
                                         padding='longest')
@@ -122,7 +126,12 @@ class MossBaseDataLoader(
             train_dtype=model.train_dtype,
         )
 
-        if config.latent_caching and not config.train_text_encoder_or_embedding():
+        # always pad, not only with latent caching: tokenize uses padding='longest', so
+        # without the text encoder being trained the live-encoded tokens/mask/hidden state
+        # have variable sequence lengths and could not be collated into a batch tensor.
+        # PadMaskedTokens restores a fixed (batch size, PROMPT_MAX_LENGTH, *) shape; the
+        # padding is stripped again by MossModel.encode_text via tokens_mask.
+        if not config.train_text_encoder_or_embedding():
             output_module_list = [pad_masked_tokens] + output_module_list
 
         return output_module_list
