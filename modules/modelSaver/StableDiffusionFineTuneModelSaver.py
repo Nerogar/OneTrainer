@@ -26,16 +26,24 @@ class StableDiffusionFineTuneModelSaver(
             output_model_destination: str,
             dtype: torch.dtype | None,
     ):
-        base_model_saver = StableDiffusionModelSaver()
-        embedding_model_saver = StableDiffusionEmbeddingSaver()
+        saved_parts = (
+            self._backup_trained_parts(model, model_type)
+            if output_model_format == ModelFormat.INTERNAL
+            else None
+        )
+        if saved_parts is not None:
+            self._save_internal_model_parts(model, output_model_destination, saved_parts)
+        else:
+            base_model_saver = StableDiffusionModelSaver()
+            base_model_saver.save(model, model_type, output_model_format, output_model_destination, dtype)
 
-        base_model_saver.save(model, model_type, output_model_format, output_model_destination, dtype)
+        embedding_model_saver = StableDiffusionEmbeddingSaver()
         embedding_model_format = ModelFormat.INTERNAL if output_model_format == ModelFormat.INTERNAL \
             else ModelFormat.SAFETENSORS
         embedding_model_saver.save_multiple(model, embedding_model_format, output_model_destination, dtype)
 
         if output_model_format == ModelFormat.INTERNAL:
-            self._save_internal_data(model, output_model_destination)
+            self._save_internal_data(model, output_model_destination, saved_parts=saved_parts)
 
 
 model_types = [ModelType.STABLE_DIFFUSION_15, ModelType.STABLE_DIFFUSION_15_INPAINTING, ModelType.STABLE_DIFFUSION_20, ModelType.STABLE_DIFFUSION_20_BASE,

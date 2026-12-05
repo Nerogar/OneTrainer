@@ -2,6 +2,7 @@ import copy
 import os
 
 from modules.model.BaseModel import BaseModel
+from modules.modelLoader.mixin.InternalModelLoaderMixin import InternalModelLoaderMixin
 from modules.modelSampler.BaseModelSampler import (
     BaseModelSampler,
 )
@@ -86,9 +87,13 @@ class SampleWindowController:
                 elif self.initial_train_config.training_method == TrainingMethod.EMBEDDING:
                     model_names.embedding.model_name = last_backup_path
                 else:  # fine-tunes
-                    model_names.base_model = last_backup_path
-                    # drop submodule overrides so the backup is loaded in full
-                    model_names.clear_overrides()
+                    if InternalModelLoaderMixin.is_lean_backup(last_backup_path):
+                        model_names.backup = last_backup_path
+                        model_names.clear_overrides_for_backup(last_backup_path)
+                    else:
+                        model_names.base_model = last_backup_path
+                        # drop submodule overrides so the backup is loaded in full
+                        model_names.clear_overrides()
 
                 print(f"Loading from backup '{last_backup_path}'...")
             else:

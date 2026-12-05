@@ -12,6 +12,7 @@ import modules.util.multi_gpu_util as multi
 from modules.dataLoader.BaseDataLoader import BaseDataLoader
 from modules.model.BaseModel import BaseModel
 from modules.modelLoader.BaseModelLoader import BaseModelLoader
+from modules.modelLoader.mixin.InternalModelLoaderMixin import InternalModelLoaderMixin
 from modules.modelSampler.BaseModelSampler import BaseModelSampler
 from modules.modelSaver.BaseModelSaver import BaseModelSaver
 from modules.modelSetup.BaseModelSetup import BaseModelSetup
@@ -119,9 +120,13 @@ class GenericTrainer(BaseTrainer):
                 elif self.config.training_method == TrainingMethod.EMBEDDING:
                     model_names.embedding.model_name = last_backup_path
                 else:  # fine-tunes
-                    model_names.base_model = last_backup_path
-                    # drop submodule overrides so the backup is loaded in full
-                    model_names.clear_overrides()
+                    if InternalModelLoaderMixin.is_lean_backup(last_backup_path):
+                        model_names.backup = last_backup_path
+                        model_names.clear_overrides_for_backup(last_backup_path)
+                    else:
+                        model_names.base_model = last_backup_path
+                        # drop submodule overrides so the backup is loaded in full
+                        model_names.clear_overrides()
 
                 print(f"Continuing training from backup '{last_backup_path}'...")
             else:
