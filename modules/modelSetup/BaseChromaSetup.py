@@ -195,7 +195,7 @@ class BaseChromaSetup(
 
             packed_predicted_flow = model.transformer(
                 hidden_states=packed_latent_input.to(dtype=model.train_dtype.torch_dtype()),
-                timestep=timestep / 1000,
+                timestep=sigma.flatten(),
                 encoder_hidden_states=text_encoder_output.to(dtype=model.train_dtype.torch_dtype()),
                 txt_ids=text_ids.to(dtype=model.train_dtype.torch_dtype()),
                 img_ids=image_ids.to(dtype=model.train_dtype.torch_dtype()),

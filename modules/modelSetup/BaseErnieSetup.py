@@ -101,7 +101,7 @@ class BaseErnieSetup(
 
             predicted_flow = model.transformer(
                 hidden_states=scaled_noisy_latent_image.to(dtype=model.train_dtype.torch_dtype()),
-                timestep=timestep,
+                timestep=sigma.flatten() * model.noise_scheduler.config['num_train_timesteps'],
                 text_bth=text_encoder_output.to(dtype=model.train_dtype.torch_dtype()),
                 text_lens=text_lens,
                 return_dict=False,

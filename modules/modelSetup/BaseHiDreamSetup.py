@@ -331,7 +331,7 @@ class BaseHiDreamSetup(
             with model.transformer_autocast_context:
                 predicted_flow = model.transformer(
                     hidden_states=packed_latent_input.to(dtype=model.transformer_train_dtype.torch_dtype()),
-                    timesteps=timestep,
+                    timesteps=sigma.flatten() * model.noise_scheduler.config['num_train_timesteps'],
                     encoder_hidden_states_t5=text_encoder_3_output.to(dtype=model.transformer_train_dtype.torch_dtype()),
                     encoder_hidden_states_llama3=text_encoder_4_output.to(dtype=model.transformer_train_dtype.torch_dtype()),
                     pooled_embeds=pooled_text_encoder_output.to(dtype=model.transformer_train_dtype.torch_dtype()),

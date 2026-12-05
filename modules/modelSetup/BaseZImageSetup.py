@@ -99,7 +99,7 @@ class BaseZImageSetup(
 
             output_list = model.transformer(
                 latent_input_list,
-                (1000 - timestep) / 1000,
+                1.0 - sigma.flatten(),
                 text_encoder_output,
                 return_dict=True
             ).sample

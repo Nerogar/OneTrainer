@@ -111,7 +111,7 @@ class BaseQwenSetup(
 
             packed_predicted_flow = model.transformer(
                 hidden_states=packed_latent_input.to(dtype=model.train_dtype.torch_dtype()),
-                timestep=timestep / 1000,
+                timestep=sigma.flatten(),
                 encoder_hidden_states=text_encoder_output.to(dtype=model.train_dtype.torch_dtype()),
                 encoder_hidden_states_mask=text_attention_mask,
                 img_shapes=img_shapes,
