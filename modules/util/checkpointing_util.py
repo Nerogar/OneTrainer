@@ -619,7 +619,7 @@ def enable_checkpointing_for_moss_transformer(
         config: TrainConfig,
         part: TrainModelPartConfig,
 ) -> LayerOffloadConductor | None:
-    # MOSSImageTransformer _Block takes (x, rope, modulation).
+    # MOSSImageTransformer _Block takes (x, rope, modulation, attn_mask).
     return enable_checkpointing(model, config, part, config.compile, [
         (model.layers, ["x"]),
     ])
