@@ -196,7 +196,7 @@ class BaseSanaSetup(
                 latent_input.to(dtype=config.train_dtype.torch_dtype()),
                 encoder_hidden_states=text_encoder_output.to(dtype=config.train_dtype.torch_dtype()),
                 encoder_attention_mask=text_encoder_attention_mask.to(dtype=config.train_dtype.torch_dtype()),
-                timestep=timestep,
+                timestep=sigma.flatten() * model.noise_scheduler.config['num_train_timesteps'],
             ).sample
 
             flow = latent_noise - scaled_latent_image

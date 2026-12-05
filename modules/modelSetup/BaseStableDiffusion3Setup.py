@@ -283,7 +283,7 @@ class BaseStableDiffusion3Setup(
 
             predicted_flow = model.transformer(
                 hidden_states=latent_input.to(dtype=model.train_dtype.torch_dtype()),
-                timestep=timestep,
+                timestep=sigma.flatten() * model.noise_scheduler.config['num_train_timesteps'],
                 encoder_hidden_states=text_encoder_output.to(dtype=model.train_dtype.torch_dtype()),
                 pooled_projections=pooled_text_encoder_output.to(dtype=model.train_dtype.torch_dtype()),
                 return_dict=True

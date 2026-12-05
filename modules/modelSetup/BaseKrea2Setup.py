@@ -113,7 +113,7 @@ class BaseKrea2Setup(
             packed_predicted_flow = model.transformer(
                 hidden_states=packed_latent_input.to(dtype=model.train_dtype.torch_dtype()),
                 encoder_hidden_states=text_encoder_output.to(dtype=model.train_dtype.torch_dtype()),
-                timestep=timestep / 1000,
+                timestep=sigma.flatten(),
                 position_ids=position_ids,
                 encoder_attention_mask=text_attention_mask,
                 return_dict=False,

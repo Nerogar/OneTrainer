@@ -230,7 +230,7 @@ class BaseHunyuanVideoSetup(
             with model.transformer_autocast_context:
                 predicted_flow = model.transformer(
                     hidden_states=latent_input.to(dtype=model.train_dtype.torch_dtype()),
-                    timestep=timestep,
+                    timestep=sigma.flatten() * model.noise_scheduler.config['num_train_timesteps'],
                     guidance=guidance.to(dtype=model.train_dtype.torch_dtype()),
                     pooled_projections=pooled_text_encoder_output.to(dtype=model.train_dtype.torch_dtype()),
                     encoder_hidden_states=text_encoder_output.to(dtype=model.train_dtype.torch_dtype()),

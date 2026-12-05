@@ -107,7 +107,7 @@ class BaseAnimaSetup(
 
             predicted_flow = model.transformer(
                 hidden_states=scaled_noisy_latent_image.to(dtype=model.train_dtype.torch_dtype()),
-                timestep=timestep / 1000,
+                timestep=sigma.flatten(),
                 encoder_hidden_states=text_encoder_output.to(dtype=model.train_dtype.torch_dtype()),
                 padding_mask=padding_mask,
                 return_dict=False,
