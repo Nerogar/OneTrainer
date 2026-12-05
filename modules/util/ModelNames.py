@@ -1,3 +1,6 @@
+import os
+
+
 class EmbeddingName:
     def __init__(
             self,
@@ -12,6 +15,7 @@ class ModelNames:
     def __init__(
             self,
             base_model: str = "",
+            backup: str = "",
             prior_model: str = "",
             transformer_model: str = "",
             effnet_encoder_model: str = "",
@@ -28,6 +32,7 @@ class ModelNames:
             include_unconditional_transformer: bool = True,
     ):
         self.base_model = base_model
+        self.backup = backup
         self.prior_model = prior_model
         self.transformer_model = transformer_model
         self.effnet_encoder_model = effnet_encoder_model
@@ -52,6 +57,17 @@ class ModelNames:
         self.transformer_model = ""
         self.text_encoder_4 = ""
         self.vae_model = ""
+
+    def clear_overrides_for_backup(self, backup_path: str):
+        if os.path.isdir(os.path.join(backup_path, "prior")):
+            self.prior_model = ""
+        if os.path.isdir(os.path.join(backup_path, "transformer")):
+            self.transformer_model = ""
+        if os.path.isdir(os.path.join(backup_path, "text_encoder_4")) \
+                and os.path.isdir(os.path.join(backup_path, "tokenizer_4")):
+            self.text_encoder_4 = ""
+        if os.path.isdir(os.path.join(backup_path, "vae")):
+            self.vae_model = ""
 
     def all_embedding(self):
         if self.embedding is not None:
