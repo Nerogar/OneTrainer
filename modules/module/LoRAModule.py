@@ -714,6 +714,7 @@ class OFTModule(PeftBase):
             rotated_x = self.oft_R(x)
             return self.orig_forward(rotated_x, *args, **kwargs)
 
+        # TODO check if still necessary on pytorch update after 2.15
         effective_weight = (
             self.oft_R.weight / (2 * math.sqrt(self.oft_R.block_size - 1)) if self.oft_scaled else self.oft_R.weight
         )
