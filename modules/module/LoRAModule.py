@@ -726,7 +726,7 @@ class OFTModule(PeftBase):
         orth_rotate = self.oft_R.dropout(orth_rotate)
 
         if self.block_share:
-            orth_rotate = orth_rotate.repeat(self.rank, 1, 1)
+            orth_rotate = orth_rotate.expand(self.rank, -1, -1)
 
         weight = self.orig_module.weight
         weight_reshaped = weight.reshape(weight.shape[0], self.rank, self.oft_block_size)
