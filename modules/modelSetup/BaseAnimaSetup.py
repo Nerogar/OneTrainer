@@ -82,8 +82,7 @@ class BaseAnimaSetup(
             latent_noise = self._create_noise(scaled_latent_image, config, generator)
 
             shift = model.calculate_timestep_shift(scaled_latent_image.shape[-2], scaled_latent_image.shape[-1])
-            timestep = self._get_timestep_discrete(
-                model.noise_scheduler.config['num_train_timesteps'],
+            timestep = self._get_timestep_continuous(
                 deterministic,
                 generator,
                 scaled_latent_image.shape[0],
@@ -91,11 +90,10 @@ class BaseAnimaSetup(
                 shift=shift if config.dynamic_timestep_shifting else config.timestep_shift,
             )
 
-            scaled_noisy_latent_image, sigma = self._add_noise_discrete(
+            scaled_noisy_latent_image, sigma = self._add_noise_continuous(
                 scaled_latent_image,
                 latent_noise,
                 timestep,
-                model.noise_scheduler.timesteps,
             )
 
             # Anima latents are 5D (B,16,1,H/8,W/8) — no pack/unpack needed.
@@ -145,8 +143,6 @@ class BaseAnimaSetup(
             batch=batch,
             data=data,
             config=config,
-            train_device=self.train_device,
-            sigmas=model.noise_scheduler.sigmas,
         ).mean()
 
     def prepare_text_caching(self, model: AnimaModel, config: TrainConfig):

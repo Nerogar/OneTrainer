@@ -17,6 +17,7 @@ class ModelSetupNoiseMixin(metaclass=ABCMeta):
         super().__init__()
 
         self.__weights = None
+        self.__weights_key = None
         self._offset_noise_psi_schedule: Tensor | None = None
         # timestep used for deterministic predictions, as a fraction of the timestep range
         self.__deterministic_timestep = 0.5
@@ -139,131 +140,26 @@ class ModelSetupNoiseMixin(metaclass=ABCMeta):
             generator: Generator,
             batch_size: int,
             config: TrainConfig,
-            shift: float = None,
+            shift: float | None = None,
     ) -> Tensor:
-        if shift is None:
-            shift = config.timestep_shift
-
         if deterministic:
             # -1 is for zero-based indexing
-            return torch.tensor(
-                round(num_train_timesteps * self.__deterministic_timestep) - 1,
+            value = max(0, min(num_train_timesteps - 1, round(num_train_timesteps * self.__deterministic_timestep) - 1))
+            return torch.full(
+                size=(batch_size,),
+                fill_value=value,
                 dtype=torch.long,
                 device=generator.device,
-            ).unsqueeze(0)
-        else:
-            min_timestep = int(num_train_timesteps * config.min_noising_strength)
-            max_timestep = int(num_train_timesteps * config.max_noising_strength)
-            num_timestep = max_timestep - min_timestep
+            )
 
-            if config.timestep_distribution in [
-                TimestepDistribution.UNIFORM,
-                TimestepDistribution.LOGIT_NORMAL,
-                TimestepDistribution.HEAVY_TAIL,
-                TimestepDistribution.BETA
-            ]:
-                # continuous implementations
-                if config.timestep_distribution == TimestepDistribution.UNIFORM:
-                    timestep = min_timestep + (max_timestep - min_timestep) \
-                               * torch.rand(batch_size, generator=generator, device=generator.device)
-                elif config.timestep_distribution == TimestepDistribution.LOGIT_NORMAL:
-                    bias = config.noising_bias
-                    scale = config.noising_weight + 1.0
-
-                    normal = torch.normal(bias, scale, size=(batch_size,), generator=generator, device=generator.device)
-                    logit_normal = normal.sigmoid()
-                    timestep = logit_normal * num_timestep + min_timestep
-                elif config.timestep_distribution == TimestepDistribution.HEAVY_TAIL:
-                    scale = config.noising_weight
-
-                    u = torch.rand(
-                        size=(batch_size,),
-                        generator=generator,
-                        device=generator.device,
-                    )
-                    u = 1.0 - u - scale * (torch.cos(math.pi / 2.0 * u) ** 2.0 - 1.0 + u)
-                    timestep = u * num_timestep + min_timestep
-                elif config.timestep_distribution == TimestepDistribution.BETA:
-                    # B-TTDM Configuration
-                    # Noising Weight -> Alpha
-                    # Noising Bias   -> Beta
-                    alpha = max(1e-4, config.noising_weight)
-                    beta = max(1e-4, config.noising_bias)
-
-                    # B-TTDM Paper optimization (Section 3.3):
-                    # They strictly recommend Beta=1 and Alpha < 1.
-                    # When Beta=1, we can use Inverse Transform Sampling (CDF inversion)
-                    # which allows us to use torch.rand with the generator
-                    # CDF^(-1)(u) = u^(1/alpha)
-                    if abs(beta - 1.0) < 1e-5:
-                        u = torch.rand(batch_size, generator=generator, device=generator.device)
-                        u = u.pow(1.0 / alpha)
-                        timestep = u * num_timestep + min_timestep
-
-                    # Inverse case: Alpha=1, Beta != 1
-                    # x = 1 - u^(1/beta)
-                    elif abs(alpha - 1.0) < 1e-5:
-                        u = torch.rand(
-                            batch_size,
-                            generator=generator,
-                            device=generator.device)
-                        u = 1.0 - u.pow(1.0 / beta)
-                        timestep = u * num_timestep + min_timestep
-
-                    else:
-                        # Fallback for arbitrary Beta values (Beta != 1 and Alpha != 1).
-                        # PyTorch's Beta distribution does not accept a generator directly.
-                        # This path is mathematically correct for distribution shape, but
-                        # technically bypasses the generator seed (uses global device seed).
-                        # Since B-TTDM requires Beta=1, this path is rarely taken for this specific paper.
-                        m = torch.distributions.Beta(
-                            torch.tensor(alpha, device=generator.device),
-                            torch.tensor(beta, device=generator.device)
-                        )
-                        u = m.sample((batch_size,))
-                        timestep = u * num_timestep + min_timestep
-
-                timestep = num_train_timesteps * shift * timestep / ((shift - 1) * timestep + num_train_timesteps)
-            else:
-                # Shifting a discrete distribution is done in two steps:
-                # 1. Apply the inverse shift to the linspace.
-                #    This moves the sample points of the function to their shifted place.
-                # 2. Multiply the result with the derivative of the inverse shift function.
-                #    The derivative is an approximation of the distance between sample points.
-                #    Or in other words, the size of a shifted bucket in the original function.
-                linspace = torch.linspace(0, 1, num_timestep)
-                linspace = linspace / (shift - shift * linspace + linspace)
-
-                linspace_derivative = torch.linspace(0, 1, num_timestep)
-                linspace_derivative = shift / (shift + linspace_derivative - (linspace_derivative * shift)).pow(2)
-
-                # continuous implementations
-                if config.timestep_distribution == TimestepDistribution.COS_MAP:
-                    if self.__weights is None:
-                        weights = 2.0 / (math.pi - 2.0 * math.pi * linspace + 2.0 * math.pi * linspace ** 2.0)
-                        weights *= linspace_derivative
-                        self.__weights = weights.to(device=generator.device)
-                elif config.timestep_distribution == TimestepDistribution.SIGMOID:
-                    if self.__weights is None:
-                        bias = config.noising_bias + 0.5
-                        weight = config.noising_weight
-
-                        weights = linspace / (shift - shift * linspace + linspace)
-                        weights = 1 / (1 + torch.exp(-weight * (weights - bias)))  # Sigmoid
-                        weights *= linspace_derivative
-                        self.__weights = weights.to(device=generator.device)
-                elif config.timestep_distribution == TimestepDistribution.INVERTED_PARABOLA:
-                    if self.__weights is None:
-                        bias = config.noising_bias + 0.5
-                        weight = config.noising_weight
-
-                        weights = torch.clamp(-weight * ((linspace - bias) ** 2) + 2, min=0.0)
-                        weights *= linspace_derivative
-                        self.__weights = weights.to(device=generator.device)
-                samples = torch.multinomial(self.__weights, num_samples=batch_size, replacement=True, generator=generator) + min_timestep
-                timestep = samples.to(dtype=torch.long, device=generator.device)
-
-            return timestep.int()
+        continuous = self._get_timestep_continuous(
+            deterministic=False,
+            generator=generator,
+            batch_size=batch_size,
+            config=config,
+            shift=shift,
+        )
+        return (continuous * num_train_timesteps).clamp(0, num_train_timesteps - 1).int()
 
     def _get_timestep_continuous(
             self,
@@ -271,22 +167,77 @@ class ModelSetupNoiseMixin(metaclass=ABCMeta):
             generator: Generator,
             batch_size: int,
             config: TrainConfig,
+            shift: float | None = None,
     ) -> Tensor:
+        if shift is None:
+            shift = config.timestep_shift
+
         if deterministic:
             return torch.full(
                 size=(batch_size,),
                 fill_value=self.__deterministic_timestep,
+                dtype=torch.float32,
                 device=generator.device,
             )
-        else:
-            discrete_timesteps = 10000  # Discretize to 10000 timesteps
-            discrete = self._get_timestep_discrete(
-                num_train_timesteps=discrete_timesteps,
-                deterministic=False,
-                generator=generator,
-                batch_size=batch_size,
-                config=config,
-            ) + 1
 
-            continuous = (discrete.float() / discrete_timesteps)
-            return continuous
+        if config.timestep_distribution == TimestepDistribution.UNIFORM:
+            u = torch.rand(batch_size, generator=generator, device=generator.device)
+        elif config.timestep_distribution == TimestepDistribution.LOGIT_NORMAL:
+            bias = config.noising_bias
+            scale = config.noising_weight + 1.0
+            normal = torch.normal(bias, scale, size=(batch_size,), generator=generator, device=generator.device)
+            u = normal.sigmoid()
+        elif config.timestep_distribution == TimestepDistribution.HEAVY_TAIL:
+            scale = config.noising_weight
+            u = torch.rand(size=(batch_size,), generator=generator, device=generator.device)
+            u = 1.0 - u - scale * (torch.cos(math.pi / 2.0 * u) ** 2.0 - 1.0 + u)
+        elif config.timestep_distribution == TimestepDistribution.BETA:
+            # B-TTDM Configuration: Noising Weight -> Alpha, Noising Bias -> Beta
+            alpha = max(1e-4, config.noising_weight)
+            beta = max(1e-4, config.noising_bias)
+
+            # B-TTDM Paper optimization (Section 3.3): inverse transform sampling when Beta=1 or Alpha=1
+            # so torch.rand respects the caller's generator.
+            if abs(beta - 1.0) < 1e-5:
+                u = torch.rand(batch_size, generator=generator, device=generator.device).pow(1.0 / alpha)
+            elif abs(alpha - 1.0) < 1e-5:
+                u = 1.0 - torch.rand(batch_size, generator=generator, device=generator.device).pow(1.0 / beta)
+            else:
+                m = torch.distributions.Beta(
+                    torch.tensor(alpha, device=generator.device),
+                    torch.tensor(beta, device=generator.device),
+                )
+                u = m.sample((batch_size,))
+        elif config.timestep_distribution == TimestepDistribution.COS_MAP:
+            u = torch.rand(batch_size, generator=generator, device=generator.device)
+            u = 0.5 * (1.0 + torch.tan(math.pi * 0.5 * (u - 0.5)))
+        elif config.timestep_distribution in (
+            TimestepDistribution.SIGMOID,
+            TimestepDistribution.INVERTED_PARABOLA,
+        ):
+            grid_size = 4096
+            cache_key = (config.timestep_distribution, config.noising_weight, config.noising_bias, generator.device)
+            if self.__weights is None or self.__weights_key != cache_key:
+                x = torch.linspace(0.5 / grid_size, 1.0 - 0.5 / grid_size, grid_size, device=generator.device)
+                bias = config.noising_bias + 0.5
+                weight = config.noising_weight
+                if config.timestep_distribution == TimestepDistribution.SIGMOID:
+                    weights = 1.0 / (1.0 + torch.exp(-weight * (x - bias)))
+                else:
+                    weights = torch.clamp(-weight * ((x - bias) ** 2) + 2.0, min=0.0)
+                self.__weights = weights
+                self.__weights_key = cache_key
+
+            samples = torch.multinomial(self.__weights, num_samples=batch_size, replacement=True, generator=generator)
+            jitter = torch.rand(batch_size, generator=generator, device=generator.device)
+            u = (samples.to(dtype=torch.float32) + jitter) / grid_size
+        else:
+            raise NotImplementedError(f"Timestep distribution {config.timestep_distribution} not implemented")
+
+        u = u.clamp(0.0, 1.0)
+        min_strength = float(config.min_noising_strength)
+        max_strength = float(config.max_noising_strength)
+        timestep = (min_strength + (max_strength - min_strength) * u).clamp(0.0, 1.0)
+
+        timestep = (shift * timestep) / ((shift - 1.0) * timestep + 1.0)
+        return timestep.clamp(0.0, 1.0).to(dtype=torch.float32)
