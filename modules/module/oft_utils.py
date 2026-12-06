@@ -173,8 +173,13 @@ class OFTRotationModule(nn.Module):
 
         orig_shape = x.shape
 
-        scaling_factor = 2 * math.sqrt(self.block_size - 1) if self.oft_scaled else 1
-        effective_weight = self.weight / scaling_factor
+        # Avoid `self.weight / 1` when unscaled: PyTorch 2.15's remove_no_ops pass folds
+        # scalar `/ 1` onto the weight placeholder and copies activation-checkpointing
+        # `recompute` metadata onto it, breaking backward partitioning.
+        # TODO check if still necessary on pytorch update after 2.15
+        effective_weight = (
+            self.weight / (2 * math.sqrt(self.block_size - 1)) if self.oft_scaled else self.weight
+        )
 
         orth_rotate = self._cayley_batch(
             effective_weight, self.block_size, self.use_cayley_neumann, self.use_matrix_exp
