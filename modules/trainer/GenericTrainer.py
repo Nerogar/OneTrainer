@@ -32,7 +32,6 @@ from modules.util.enum.ModelFormat import ModelFormat
 from modules.util.enum.TimeUnit import TimeUnit
 from modules.util.enum.TrainingMethod import TrainingMethod
 from modules.util.profiling_util import PeakMemoryRecorder, TorchMemoryRecorder, TorchProfiler
-from modules.util.tensorboard_util import TensorboardManager
 from modules.util.time_util import get_string_timestamp
 from modules.util.torch_util import torch_gc
 from modules.util.tqdm_util import tqdm
@@ -75,9 +74,8 @@ class GenericTrainer(BaseTrainer):
         config: TrainConfig,
         callbacks: TrainCallbacks,
         commands: TrainCommands,
-        tensorboard_manager: TensorboardManager | None = None,
     ):
-        super().__init__(config, callbacks, commands, tensorboard_manager=tensorboard_manager)
+        super().__init__(config, callbacks, commands)
         # torch._dynamo.config overrides are thread-local, so init_compile() must be called in the training thread/process.
         reset_compile()
         init_compile()
@@ -99,8 +97,6 @@ class GenericTrainer(BaseTrainer):
             self.config.parse_validation_timesteps()
 
         if multi.is_master():
-            self.tensorboard_manager.begin_training(self.config)
-
             self.__save_config_to_workspace()
 
             if self.config.clear_cache_before_training and self.config.latent_caching:
@@ -972,8 +968,6 @@ class GenericTrainer(BaseTrainer):
             if multi.is_master():
                 if self.tensorboard is not None:
                     self.tensorboard.close()
-
-                self.tensorboard_manager.end_training(self.config)
 
             for handle in self.grad_hook_handles:
                 handle.remove()

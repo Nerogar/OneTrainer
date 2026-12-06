@@ -493,7 +493,7 @@ class TrainConfig(BaseConfig):
     offline_mode: bool
     tensorboard_mode: TensorboardMode
     tensorboard_expose: bool
-    tensorboard_port: str
+    tensorboard_port: int
     validation: bool
     validation_timesteps: str
     validation_report_per_concept: bool

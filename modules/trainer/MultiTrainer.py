@@ -11,7 +11,6 @@ from modules.trainer.GenericTrainer import GenericTrainer
 from modules.util.callbacks.TrainCallbacks import TrainCallbacks
 from modules.util.commands.TrainCommands import TrainCommands
 from modules.util.config.TrainConfig import TrainConfig
-from modules.util.tensorboard_util import TensorboardManager
 
 import torch
 
@@ -22,9 +21,8 @@ class MultiTrainer(BaseTrainer):
         config: TrainConfig,
         callbacks: TrainCallbacks,
         commands: TrainCommands,
-        tensorboard_manager: TensorboardManager | None = None,
     ):
-        super().__init__(config, callbacks, commands, tensorboard_manager=tensorboard_manager)
+        super().__init__(config, callbacks, commands)
         if config.samples_to_tensorboard:
             print("Warning: If 'Samples To Tensorboard' is enabled, only one GPU is used for sampling!")
         if not config.latent_caching:
@@ -49,7 +47,6 @@ class MultiTrainer(BaseTrainer):
         config_dict: dict,
         devices: list[torch.device],
         callbacks: TrainCallbacks = None,
-        tensorboard_manager: TensorboardManager | None = None,
     ):
         if callbacks is None:
             callbacks = TrainCallbacks()
@@ -75,23 +72,20 @@ class MultiTrainer(BaseTrainer):
         if multi.is_master():
             print("GPUs synchronized.")
 
-
         trainer = GenericTrainer(
             config,
             callbacks,
             TrainCommands(),
-            tensorboard_manager=tensorboard_manager if multi.is_master() else None,
         )
         try:
-            with trainer.tensorboard_manager.training_session(config):
-                try:
-                    trainer.start()
-                    trainer.train()
-                except Exception:
-                    traceback.print_exc()
-                    raise
-                finally:
-                    trainer.end()
+            try:
+                trainer.start()
+                trainer.train()
+            except Exception:
+                traceback.print_exc()
+                raise
+            finally:
+                trainer.end()
         finally:
             torch.distributed.destroy_process_group()
 
@@ -108,7 +102,7 @@ class MultiTrainer(BaseTrainer):
 
         workers = torch.multiprocessing.spawn(
             MultiTrainer._train_process,
-            args=(world_size, config_dict, devices, None, None),
+            args=(world_size, config_dict, devices, None),
             nprocs=world_size - 1,
             join=False,
         )
@@ -120,7 +114,6 @@ class MultiTrainer(BaseTrainer):
             config_dict,
             devices,
             callbacks=self.callbacks,
-            tensorboard_manager=self.tensorboard_manager,
         ) #main process is rank #0
         workers.join()
 

@@ -6,7 +6,7 @@ from modules.util.enum.PathIOType import PathIOType
 from modules.util.enum.TensorboardMode import TensorboardMode
 from modules.util.ui import pyside6_components
 from modules.util.ui.pyside6_util import fit_form, get_theme_controller
-from modules.util.ui.validation_helpers import validate_validation_timesteps
+from modules.util.ui.validation_helpers import check_range, validate_validation_timesteps
 
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtWidgets import QWidget
@@ -66,7 +66,8 @@ class BaseGeneralTabView:
 
         field(start_row + 2, self.components.entry, "tensorboard_port", "Tensorboard Port",
               "Port to use for Tensorboard link",
-              max_width=6)
+              required=True, max_width=6,
+              extra_validate=check_range(lower=1, upper=65535, message="Port must be between 1 and 65535"))
         return start_row + 3
 
     def _build_validation(self, frame, controller, ui_state):

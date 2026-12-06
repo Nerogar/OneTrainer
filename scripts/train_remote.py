@@ -15,6 +15,7 @@ from modules.util.callbacks.TrainCallbacks import TrainCallbacks
 from modules.util.commands.TrainCommands import TrainCommands
 from modules.util.config.SecretsConfig import SecretsConfig
 from modules.util.config.TrainConfig import TrainConfig
+from modules.util.tensorboard_util import TensorboardManager
 
 
 def write_request(filename,name, *params):
@@ -77,6 +78,7 @@ def main():
         if args.secrets_path is not None:
             raise
 
+    tensorboard_manager = TensorboardManager(persistent=False)
     trainer = create.create_trainer(train_config, callbacks, commands)
 
     if args.command_path:
@@ -84,7 +86,7 @@ def main():
         command_thread = threading.Thread(target=command_thread_function,args=(commands,args.command_path,stop_event))
         command_thread.start()
 
-    with trainer.tensorboard_manager.training_session(train_config):
+    with tensorboard_manager.training_session(train_config):
         try:
             trainer.start()
             trainer.train()

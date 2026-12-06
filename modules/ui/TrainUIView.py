@@ -38,7 +38,7 @@ from modules.util.ui.pyside6_settings import MainWindowSettings
 from modules.util.ui.pyside6_util import QtABCMeta, fit_form
 from modules.util.ui.PySide6UIState import PySide6UIState
 
-from PySide6.QtCore import QSettings, QTimer
+from PySide6.QtCore import QSettings, Qt, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QFileDialog, QGridLayout, QMainWindow, QMessageBox, QTabWidget, QWidget
 
@@ -77,6 +77,9 @@ class BaseTrainUIView(ABC):
 
     @abstractmethod
     def show_validation_errors(self, errors: list[str]): pass
+
+    @abstractmethod
+    def show_warning(self, title: str, message: str): pass
 
     @abstractmethod
     def confirm(self, title: str, message: str) -> bool: pass
@@ -331,6 +334,7 @@ class TrainView(BaseTrainUIView, QMainWindow, metaclass=QtABCMeta):
         self.eta_label = None
         self.training_button = None
         self.export_button = None
+        self._warning_dialogs: dict[str, QMessageBox] = {}
         self.tabview: QTabWidget | None = None
         self._tab_widgets: dict[str, QWidget] = {}
 
@@ -433,6 +437,23 @@ class TrainView(BaseTrainUIView, QMainWindow, metaclass=QtABCMeta):
         bullet_list = "\n".join(f"• {e}" for e in errors)
         QMessageBox.critical(self, "Cannot Start Training",
                              f"Please fix the following errors before training:\n\n{bullet_list}")
+
+    def show_warning(self, title: str, message: str):
+        existing = self._warning_dialogs.get(title)
+        if existing is not None:
+            existing.setText(message)
+            existing.raise_()
+            return
+        box = QMessageBox(QMessageBox.Icon.Warning, title, message, QMessageBox.StandardButton.Ok, self)
+        box.setWindowModality(Qt.WindowModality.NonModal)
+        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self._warning_dialogs[title] = box
+        box.finished.connect(
+            lambda _result, t=title, b=box: (
+                self._warning_dialogs.pop(t, None) if self._warning_dialogs.get(t) is b else None
+            )
+        )
+        box.show()
 
     def confirm(self, title: str, message: str) -> bool:
         buttons = QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel

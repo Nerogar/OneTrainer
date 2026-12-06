@@ -41,7 +41,7 @@ class TrainUIController:
         self.training_thread = None
         self.training_callbacks: TrainCallbacks | None = None
         self.training_commands: TrainCommands | None = None
-        self.tensorboard = TensorboardManager(persistent=True)
+        self.tensorboard = TensorboardManager(persistent=True, on_error=self._on_tensorboard_error)
         self.start_time: float | None = None
         self.start_total_steps: int | None = None
 
@@ -95,6 +95,12 @@ class TrainUIController:
             return f"{minutes}m {seconds}s"
         else:
             return f"{seconds}s"
+
+    def _on_tensorboard_error(self, message: str):
+        if self.view is not None:
+            self.view.schedule_on_main_thread(
+                lambda msg=message: self.view.show_warning("TensorBoard Warning", msg)
+            )
 
     def open_tensorboard(self):
         self.tensorboard.open_in_browser(self.train_config)
@@ -208,37 +214,53 @@ class TrainUIController:
 
         trainer = None
         try:
-            with self.tensorboard.training_session(self.train_config):
+            self.tensorboard.begin_training(
+                self.train_config,
+                use_tunnel=self.train_config.cloud.enabled and self.train_config.cloud.tensorboard_tunnel,
+            )
+            try:
+                trainer = create.create_trainer(
+                    self.train_config,
+                    self.training_callbacks,
+                    self.training_commands,
+                    reattach=self.view.get_cloud_reattach(),
+                    on_tensorboard_error=self.tensorboard.report_error,
+                )
+                trainer.start()
+                if self.train_config.cloud.enabled:
+                    self.view.sync_cloud_secrets()
+
+                # Reset session tracking - actual values captured on first progress callback
+                self.start_total_steps = None
+                self.start_time = time.monotonic()
+                trainer.train()
+            except Exception as e:
+                if self.train_config.cloud.enabled:
+                    self.view.sync_cloud_secrets()
+                error_caught = True
+                if isinstance(e, GatedRepoError):
+                    error_message = self.__report_gated_repo_error()
+                else:
+                    traceback.print_exc()
+
+            # The exception handler has exited, releasing the traceback and batch tensors
+            # before fragmentation reporting, backup, and final model saving.
+            if self.train_config.debug_mode or os.environ.get("OT_DEBUG_PROFILES") == "1":
+                print_fragmentation("training run, at stop")
+
+            if trainer is not None:
                 try:
-                    trainer = create.create_trainer(
-                        self.train_config,
-                        self.training_callbacks,
-                        self.training_commands,
-                        reattach=self.view.get_cloud_reattach(),
-                        tensorboard_manager=self.tensorboard,
-                    )
-                    trainer.start()
+                    trainer.end()
+                except Exception:
                     if self.train_config.cloud.enabled:
                         self.view.sync_cloud_secrets()
-
-                    # Reset session tracking - actual values captured on first progress callback
-                    self.start_total_steps = None
-                    self.start_time = time.monotonic()
-                    trainer.train()
-                finally:
-                    if self.train_config.debug_mode or os.environ.get("OT_DEBUG_PROFILES") == "1":
-                        print_fragmentation("training run, at stop")
-
-                    if trainer is not None:
-                        trainer.end()
-        except Exception as e:
-            if self.train_config.cloud.enabled:
-                self.view.sync_cloud_secrets()
+                    error_caught = True
+                    traceback.print_exc()
+        except BaseException:
             error_caught = True
-            if isinstance(e, GatedRepoError):
-                error_message = self.__report_gated_repo_error()
-            else:
-                traceback.print_exc()
+            raise
+        finally:
+            self.tensorboard.end_training(self.train_config, failed=error_caught)
 
         # clear gpu memory
         del trainer

@@ -9,7 +9,6 @@ from modules.util import create
 from modules.util.callbacks.TrainCallbacks import TrainCallbacks
 from modules.util.commands.TrainCommands import TrainCommands
 from modules.util.config.TrainConfig import TrainConfig, prepare_run_name
-from modules.util.tensorboard_util import TensorboardManager
 from modules.util.TimedActionMixin import TimedActionMixin
 from modules.util.TrainProgress import TrainProgress
 
@@ -21,22 +20,16 @@ class BaseTrainer(
     metaclass=ABCMeta,
 ):
 
-    tensorboard_manager: TensorboardManager
-
     def __init__(
         self,
         config: TrainConfig,
         callbacks: TrainCallbacks,
         commands: TrainCommands,
-        tensorboard_manager: TensorboardManager | None = None,
     ):
         super().__init__()
         self.config = config
         self.callbacks = callbacks
         self.commands = commands
-        self.tensorboard_manager = (
-            tensorboard_manager if tensorboard_manager is not None else TensorboardManager(persistent=False)
-        )
         self.train_device = torch.device(self.config.train_device)
         self.temp_device = torch.device(self.config.temp_device)
         self.config.run_name = prepare_run_name(

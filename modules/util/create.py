@@ -1227,15 +1227,15 @@ def create_trainer(
         callbacks: TrainCallbacks,
         commands: TrainCommands,
         reattach: bool = False,
-        tensorboard_manager=None,
+        on_tensorboard_error=None,
 ):
     if config.cloud.enabled:
         from modules.trainer.CloudTrainer import CloudTrainer
-        trainer = CloudTrainer(config, callbacks, commands, reattach=reattach, tensorboard_manager=tensorboard_manager)
+        trainer = CloudTrainer(config, callbacks, commands, reattach=reattach, on_tensorboard_error=on_tensorboard_error)
     elif config.multi_gpu:
         from modules.trainer.MultiTrainer import MultiTrainer
-        trainer = MultiTrainer(config, callbacks, commands, tensorboard_manager=tensorboard_manager)
+        trainer = MultiTrainer(config, callbacks, commands)
     else:
         from modules.trainer.GenericTrainer import GenericTrainer
-        trainer = GenericTrainer(config, callbacks, commands, tensorboard_manager=tensorboard_manager)
+        trainer = GenericTrainer(config, callbacks, commands)
     return trainer
