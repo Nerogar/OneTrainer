@@ -221,6 +221,7 @@ extra-index-urls = [{ url = "https://download.pytorch.org/whl/cpu", exclude-newe
 
 [tool.pixi.activation.env]
 no_proxy = "localhost,127.0.0.1,::1"
+PYTHONNOUSERSITE = "1"
 
 [tool.pixi.dependencies]
 python = "3.13.*"
