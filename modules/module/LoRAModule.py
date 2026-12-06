@@ -714,7 +714,9 @@ class OFTModule(PeftBase):
             rotated_x = self.oft_R(x)
             return self.orig_forward(rotated_x, *args, **kwargs)
 
-        effective_weight = self.oft_R.get_effective_weight()
+        effective_weight = (
+            self.oft_R.weight / (2 * math.sqrt(self.oft_R.block_size - 1)) if self.oft_scaled else self.oft_R.weight
+        )
 
         # For Conv2d, we must rotate the weights, not the input, to preserve spatial information.
         orth_rotate = self.oft_R._cayley_batch(

@@ -166,12 +166,6 @@ class OFTRotationModule(nn.Module):
 
         return R.to(previous_dtype)
 
-    def get_effective_weight(self) -> torch.Tensor:
-        # Avoid `self.weight / 1` when unscaled: PyTorch 2.15's remove_no_ops pass folds
-        # scalar `/ 1` onto the weight placeholder and copies activation-checkpointing
-        # `recompute` metadata onto it, breaking backward partitioning.
-        return self.weight / (2 * math.sqrt(self.block_size - 1)) if self.oft_scaled else self.weight
-
     def forward(self, x):
         required_dtype = x.dtype
         if required_dtype != self.weight.dtype:
@@ -179,7 +173,12 @@ class OFTRotationModule(nn.Module):
 
         orig_shape = x.shape
 
-        effective_weight = self.get_effective_weight()
+        # Avoid `self.weight / 1` when unscaled: PyTorch 2.15's remove_no_ops pass folds
+        # scalar `/ 1` onto the weight placeholder and copies activation-checkpointing
+        # `recompute` metadata onto it, breaking backward partitioning.
+        effective_weight = (
+            self.weight / (2 * math.sqrt(self.block_size - 1)) if self.oft_scaled else self.weight
+        )
 
         orth_rotate = self._cayley_batch(
             effective_weight, self.block_size, self.use_cayley_neumann, self.use_matrix_exp
