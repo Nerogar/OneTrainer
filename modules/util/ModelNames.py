@@ -52,22 +52,15 @@ class ModelNames:
     # backup so overrides do not shadow the backup's saved submodules.
     # Leave effnet_encoder_model and decoder_model untouched: they are separate
     # stage models for Wuerstchen / Stable Cascade, not saved in backups.
-    def clear_overrides(self):
-        self.prior_model = ""
-        self.transformer_model = ""
-        self.text_encoder_4 = ""
-        self.vae_model = ""
-
-    def clear_overrides_for_backup(self, backup_path: str):
-        if os.path.isdir(os.path.join(backup_path, "prior")):
-            self.prior_model = ""
-        if os.path.isdir(os.path.join(backup_path, "transformer")):
-            self.transformer_model = ""
-        if os.path.isdir(os.path.join(backup_path, "text_encoder_4")) \
-                and os.path.isdir(os.path.join(backup_path, "tokenizer_4")):
-            self.text_encoder_4 = ""
-        if os.path.isdir(os.path.join(backup_path, "vae")):
-            self.vae_model = ""
+    def clear_overrides(self, backup_path: str | None = None):
+        for attr, subdirs in (
+            ("prior_model", ("prior",)),
+            ("transformer_model", ("transformer",)),
+            ("text_encoder_4", ("text_encoder_4", "tokenizer_4")),
+            ("vae_model", ("vae",)),
+        ):
+            if backup_path is None or all(os.path.isdir(os.path.join(backup_path, d)) for d in subdirs):
+                setattr(self, attr, "")
 
     def all_embedding(self):
         if self.embedding is not None:

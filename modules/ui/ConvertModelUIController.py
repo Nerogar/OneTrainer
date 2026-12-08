@@ -1,7 +1,6 @@
 import traceback
 from uuid import uuid4
 
-from modules.modelLoader.mixin.InternalModelLoaderMixin import InternalModelLoaderMixin
 from modules.util import create, huggingface_util
 from modules.util.args.ConvertModelArgs import ConvertModelArgs
 from modules.util.config.TrainConfig import QuantizationConfig
@@ -67,18 +66,12 @@ class ConvertModelUIController:
 
             print("Loading model " + self.convert_model_args.input_name)
             if self.convert_model_args.training_method in [TrainingMethod.FINE_TUNE]:
-                if InternalModelLoaderMixin.is_lean_backup(self.convert_model_args.input_name):
-                    convert_model_names = ModelNames(
-                        base_model=self.convert_model_args.base_model_name or "",
-                        backup=self.convert_model_args.input_name,
-                    )
-                else:
-                    convert_model_names = ModelNames(
-                        base_model=self.convert_model_args.input_name,
-                    )
                 model = model_loader.load(
                     model_type=self.convert_model_args.model_type,
-                    model_names=convert_model_names,
+                    model_names=ModelNames(
+                        base_model=self.convert_model_args.base_model_name or "",
+                        backup=self.convert_model_args.input_name,
+                    ),
                     weight_dtypes=self.convert_model_args.weight_dtypes(),
                     quantization=QuantizationConfig.default_values(),
                 )

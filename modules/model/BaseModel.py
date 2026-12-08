@@ -192,7 +192,7 @@ class BaseModel(ModelCaptionDropoutMixin, metaclass=ABCMeta):
         # because cache_in_ram is off) is materialized and staged on temp_device for full-model saves/backups.
         # Components are materialized one at a time and immediately evicted to temp_device so VRAM never holds
         # more than one part; parts whose cache_in_ram was off are evicted back to meta on exit.
-        saved_cache_in_ram: dict[str, tuple[str, bool, bool]] = {}
+        re_evict: list[tuple[str, str]] = []
         try:
             for part in parts or self.model_type.model_parts():
                 stem = self.component_attr(part)
@@ -202,25 +202,18 @@ class BaseModel(ModelCaptionDropoutMixin, metaclass=ABCMeta):
                 if not any(p.is_meta for p in component.parameters()):
                     continue
 
-                had_key = stem in self.cache_in_ram
-                prev_value = self.cache_in_ram.get(stem, True)
-                saved_cache_in_ram[stem] = (part, had_key, prev_value)
-                self.cache_in_ram[stem] = True
+                if not self.cache_in_ram.get(stem, True):
+                    self.cache_in_ram[stem] = True
+                    re_evict.append((part, stem))
                 self.materialize(part)
                 self.evict(part)
 
             yield
         finally:
-            re_evict_parts = []
-            for stem, (part, had_key, prev_value) in saved_cache_in_ram.items():
-                if had_key:
-                    self.cache_in_ram[stem] = prev_value
-                else:
-                    self.cache_in_ram.pop(stem, None)
-                if not self.cache_in_ram.get(stem, True):
-                    re_evict_parts.append(part)
-            if re_evict_parts:
-                self.evict(*re_evict_parts)
+            for _, stem in re_evict:
+                self.cache_in_ram[stem] = False
+            if re_evict:
+                self.evict(*(part for part, _ in re_evict))
 
     def _move_part(self, part: str, device: torch.device) -> bool:
         # Move a component (`part`, or `part_1` for the first of several split text encoders) and its LoRA. The

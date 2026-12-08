@@ -33,14 +33,8 @@ def make_fine_tune_model_saver(
                 output_model_destination: str,
                 dtype: torch.dtype | None,
         ):
-            saved_parts = (
-                self._backup_trained_parts(model, model_type)
-                if output_model_format == ModelFormat.INTERNAL
-                else None
-            )
-            if saved_parts is not None:
-                self._save_internal_model_parts(model, output_model_destination, saved_parts)
-            else:
+            saved_parts = self._save_lean_backup_parts(model, model_type, output_model_format, output_model_destination)
+            if saved_parts is None:
                 transformer_only = output_model_format in (ModelFormat.ORIGINAL_TRANSFORMER, ModelFormat.COMFY_TRANSFORMER) or (
                     output_model_format == ModelFormat.LEGACY_SAFETENSORS
                     and ModelFormat.ORIGINAL_TRANSFORMER in model_type.supported_full_model_formats()

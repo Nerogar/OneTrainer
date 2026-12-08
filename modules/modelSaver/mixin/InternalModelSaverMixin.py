@@ -4,6 +4,7 @@ from abc import ABCMeta
 
 from modules.model.BaseModel import BaseModel
 from modules.modelLoader.mixin.InternalModelLoaderMixin import InternalModelLoaderMixin
+from modules.util.enum.ModelFormat import ModelFormat
 from modules.util.enum.ModelType import ModelType
 from modules.util.enum.TrainingMethod import TrainingMethod
 from modules.util.quantization_util import is_quantized_module
@@ -17,50 +18,40 @@ class InternalModelSaverMixin(metaclass=ABCMeta):
     def __init__(self):
         super().__init__()
 
-    def _backup_trained_parts(
+    def _save_lean_backup_parts(
             self,
             model: BaseModel,
             model_type: ModelType,
+            output_model_format: ModelFormat,
+            destination: str,
     ) -> list[str] | None:
-        if model.train_config is None:
+        if output_model_format != ModelFormat.INTERNAL or model.train_config is None:
             return None
 
-        if model.train_config.training_method == TrainingMethod.FINE_TUNE_VAE:
-            trained = {"vae"}
-        else:
-            trained = {
-                part
-                for part in model_type.model_parts()
-                if model.train_config.part_trained_in_place(getattr(model.train_config, part))
-            }
-
-        parts: list[str] = []
+        is_vae_ft = model.train_config.training_method == TrainingMethod.FINE_TUNE_VAE
+        to_save: list[tuple[str, torch.nn.Module]] = []
         for part in model_type.model_parts():
             component = getattr(model, model.component_attr(part), None)
             if component is None:
                 continue
-            if part in trained or (
+            is_trained = (
+                part == "vae"
+                if is_vae_ft
+                else model.train_config.part_trained_in_place(getattr(model.train_config, part))
+            )
+            if is_trained or (
                 part in model.backup_saved_parts
                 and not any(is_quantized_module(m) for m in component.modules())
             ):
-                parts.append(part)
-        return parts
+                to_save.append((part, component))
 
-    def _save_internal_model_parts(
-            self,
-            model: BaseModel,
-            destination: str,
-            parts: list[str],
-    ):
-        os.makedirs(destination, exist_ok=True)
+        parts = [part for part, _ in to_save]
         with model.materialized_on_temp(*parts):
-            for part in parts:
-                component = getattr(model, model.component_attr(part), None)
-                if component is None:
-                    continue
+            for part, component in to_save:
                 component.to("cpu")
                 save_kwargs = {"max_shard_size": "2GB"} if isinstance(component, T5EncoderModel) else {}
                 component.save_pretrained(os.path.join(destination, part), **save_kwargs)
+        return parts
 
     def _save_internal_data(
             self,
@@ -94,14 +85,9 @@ class InternalModelSaverMixin(metaclass=ABCMeta):
             },
         }
         if saved_parts is not None:
-            meta["saved_parts"] = list(saved_parts)
-            if (
-                model.train_config is not None
-                and model.train_config.base_model_name
-                and not InternalModelLoaderMixin.is_lean_backup(model.train_config.base_model_name)
-            ):
-                base_model_name = model.train_config.base_model_name
-            else:
+            meta["saved_parts"] = saved_parts
+            base_model_name = model.train_config.base_model_name if model.train_config is not None else ""
+            if not base_model_name or InternalModelLoaderMixin.is_lean_backup(base_model_name):
                 base_model_name = model.backup_base_model_name or ""
             if base_model_name:
                 meta["base_model_name"] = base_model_name

@@ -1,5 +1,4 @@
 import copy
-import os
 
 from modules.model.BaseModel import BaseModel
 from modules.modelLoader.BaseModelLoader import BaseModelLoader
@@ -44,7 +43,6 @@ def make_fine_tune_model_loader(
                 base_model_loader,
                 model: BaseModel,
                 model_type: ModelType,
-                backup_path: str,
                 weight_dtypes: ModelWeightDtypes,
                 quantization: QuantizationConfig,
                 stream_from_disk: bool,
@@ -52,7 +50,7 @@ def make_fine_tune_model_loader(
             for part in model_type.model_parts():
                 if part in base_model_loader._loaded_backup_subfolders:
                     continue
-                if not os.path.isdir(os.path.join(backup_path, part)):
+                if not base_model_loader._has_backup_subfolder(part):
                     continue
 
                 attr = model.component_attr(part)
@@ -80,7 +78,7 @@ def make_fine_tune_model_loader(
                         module_type,
                         part_dtype,
                         part_train_dtype,
-                        backup_path,
+                        base_model_loader._backup_path,
                         part,
                         stream_from_disk=part_stream,
                     )
@@ -89,7 +87,7 @@ def make_fine_tune_model_loader(
                         module_type,
                         part_dtype,
                         part_train_dtype,
-                        backup_path,
+                        base_model_loader._backup_path,
                         part,
                         quantization if is_denoising else None,
                         stream_from_disk=part_stream,
@@ -127,40 +125,41 @@ def make_fine_tune_model_loader(
 
             load_names = copy.copy(model_names)
             backup_path = load_names.backup
-            if not backup_path and InternalModelLoaderMixin.is_lean_backup(load_names.base_model):
-                backup_path = load_names.base_model
-                meta = InternalModelLoaderMixin.read_internal_meta(backup_path)
-                load_names.base_model = meta.get("base_model_name", "") if meta is not None else ""
+            meta = self.read_internal_meta(backup_path or load_names.base_model)
+            if meta is not None and "saved_parts" in meta:
+                if not backup_path:
+                    backup_path = load_names.base_model
+                    load_names.base_model = ""
                 load_names.backup = backup_path
-                load_names.clear_overrides_for_backup(backup_path)
-            elif backup_path and not load_names.base_model:
-                meta = InternalModelLoaderMixin.read_internal_meta(backup_path)
-                if meta is not None:
-                    load_names.base_model = meta.get("base_model_name", "")
-
-            if backup_path and not load_names.base_model:
-                raise ValueError(
-                    f"Backup '{backup_path}' only contains trained components and requires a base model "
-                    "to load frozen components from."
-                )
+                load_names.clear_overrides(backup_path)
+                load_names.base_model = load_names.base_model or meta.get("base_model_name", "")
+                if not load_names.base_model:
+                    raise ValueError(
+                        f"Backup '{backup_path}' only contains trained components and requires a base model "
+                        "to load frozen components from."
+                    )
+            elif backup_path:
+                load_names.base_model = backup_path
+                load_names.backup = ""
+                load_names.clear_overrides()
+                backup_path = ""
 
             internal_source = backup_path or load_names.base_model
             self._load_internal_data(model, internal_source)
-            if backup_path and load_names.base_model and not model.backup_base_model_name:
+            if backup_path and not model.backup_base_model_name:
                 model.backup_base_model_name = load_names.base_model
             model.model_spec = self._load_default_model_spec(model_type)
 
             # auth check before tokenizer loading etc
             base_model_loader._validate_hf_repo_access(load_names.base_model)
-            if backup_path and hasattr(base_model_loader, "set_backup_context"):
+            if backup_path:
                 base_model_loader.set_backup_context(backup_path, load_names.base_model)
             base_model_loader.load(model, model_type, load_names, weight_dtypes, quantization, stream_from_disk)
-            if backup_path and hasattr(base_model_loader, "_loaded_backup_subfolders"):
+            if backup_path:
                 self._overlay_unloaded_backup_parts(
                     base_model_loader,
                     model,
                     model_type,
-                    backup_path,
                     weight_dtypes,
                     quantization,
                     stream_from_disk,

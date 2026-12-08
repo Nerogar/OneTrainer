@@ -328,12 +328,7 @@ class HFModelLoaderMixin(metaclass=ABCMeta):
             pretrained_model_name_or_path: str,
             subfolder: str | None,
     ) -> tuple[str, str | None]:
-        if (
-            self._backup_path
-            and subfolder
-            and pretrained_model_name_or_path == self._backup_base_model
-            and os.path.isdir(os.path.join(self._backup_path, subfolder))
-        ):
+        if pretrained_model_name_or_path == self._backup_base_model and self._has_backup_subfolder(subfolder):
             self._loaded_backup_subfolders.add(subfolder)
             return self._backup_path, subfolder
         return pretrained_model_name_or_path, subfolder
