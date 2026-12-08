@@ -69,7 +69,8 @@ class ConvertModelUIController:
                 model = model_loader.load(
                     model_type=self.convert_model_args.model_type,
                     model_names=ModelNames(
-                        base_model=self.convert_model_args.input_name,
+                        base_model=self.convert_model_args.base_model_name or "",
+                        backup=self.convert_model_args.input_name,
                     ),
                     weight_dtypes=self.convert_model_args.weight_dtypes(),
                     quantization=QuantizationConfig.default_values(),

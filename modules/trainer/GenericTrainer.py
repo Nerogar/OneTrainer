@@ -119,9 +119,7 @@ class GenericTrainer(BaseTrainer):
                 elif self.config.training_method == TrainingMethod.EMBEDDING:
                     model_names.embedding.model_name = last_backup_path
                 else:  # fine-tunes
-                    model_names.base_model = last_backup_path
-                    # drop submodule overrides so the backup is loaded in full
-                    model_names.clear_overrides()
+                    model_names.backup = last_backup_path
 
                 print(f"Continuing training from backup '{last_backup_path}'...")
             else:
