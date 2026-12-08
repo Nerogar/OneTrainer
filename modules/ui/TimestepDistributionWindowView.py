@@ -90,5 +90,5 @@ class TimestepDistributionWindowView(BaseTimestepDistributionWindowView, QDialog
 
     def _update_preview(self):
         self._ax.cla()
-        self._ax.hist(self._controller.generate_preview_data(), bins=1000, range=(0, 999))
+        self._ax.hist(self._controller.generate_preview_data(), bins=1000, range=(0.0, 1.0))
         self._canvas.draw()
