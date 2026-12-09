@@ -439,7 +439,6 @@ OPTIMIZER_DEFAULT_PARAMETERS = {
         "cautious_wd": False,
         "scaled_wd": False,
         "weight_decay": 0.0,
-        "nnmf_factor": False,
         "stochastic_rounding": True,
         "compile": False,
         "fused_back_pass": False,
@@ -447,6 +446,7 @@ OPTIMIZER_DEFAULT_PARAMETERS = {
         "spectral_normalization": False,
         "centered_wd": 0.0,
         "centered_wd_mode": "full",
+        "state_precision": "auto",
     },
     Optimizer.MUON_ADV: {
         "beta1": 0.9,

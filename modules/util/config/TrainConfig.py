@@ -230,7 +230,7 @@ class TrainOptimizerConfig(BaseConfig):
                 settings["orthogonal_gradient"] = "flattened" if ortho else "disabled"
 
             if str(optimizer) in {
-                "ADAMW_ADV", "ADOPT_ADV", "SIGNSGD_ADV", "MUON_ADV", "ADAMUON_ADV",
+                "ADAMW_ADV", "ADOPT_ADV", "SIGNSGD_ADV", "MUON_ADV", "ADAMUON_ADV", "LION_ADV",
             } and settings.get("nnmf_factor", False):
                 # Preserve an explicitly selected non-default storage format.
                 if settings.get("state_precision", "auto") in (None, "auto"):
