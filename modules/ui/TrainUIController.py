@@ -1,11 +1,9 @@
 import datetime as dt
 import json
 import os
-import subprocess
 import threading
 import time
 import traceback
-import webbrowser
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -21,7 +19,7 @@ from modules.util.callbacks.TrainCallbacks import TrainCallbacks
 from modules.util.commands.TrainCommands import TrainCommands
 from modules.util.config.TrainConfig import TrainConfig, prepare_run_name
 from modules.util.profiling_util import PeakMemoryRecorder
-from modules.util.tensorboard_util import TensorboardProcess
+from modules.util.tensorboard_util import TensorboardManager
 from modules.util.torch_util import print_fragmentation, torch_gc
 from modules.util.TrainProgress import TrainProgress
 from modules.util.ui.validation import flush_and_validate_all
@@ -43,8 +41,7 @@ class TrainUIController:
         self.training_thread = None
         self.training_callbacks: TrainCallbacks | None = None
         self.training_commands: TrainCommands | None = None
-        self.always_on_tensorboard_subprocess = None
-        self.current_workspace_dir = config.workspace_dir
+        self.tensorboard = TensorboardManager(persistent=True, on_error=self._on_tensorboard_error)
         self.start_time: float | None = None
         self.start_total_steps: int | None = None
 
@@ -99,75 +96,14 @@ class TrainUIController:
         else:
             return f"{seconds}s"
 
-    def _check_start_always_on_tensorboard(self):
-        if self.train_config.tensorboard_always_on and not self.always_on_tensorboard_subprocess:
-            self._start_always_on_tensorboard()
-
-    def _start_always_on_tensorboard(self):
-        if self.always_on_tensorboard_subprocess:
-            self._stop_always_on_tensorboard()
-
-        tensorboard_log_dir = os.path.join(self.train_config.workspace_dir, "tensorboard")
-
-        os.makedirs(Path(tensorboard_log_dir).absolute(), exist_ok=True)
-
-        tensorboard_args = [
-            "--logdir",
-            tensorboard_log_dir,
-            "--port",
-            str(self.train_config.tensorboard_port),
-            "--samples_per_plugin=images=100,scalars=10000",
-        ]
-
-        if self.train_config.tensorboard_expose:
-            tensorboard_args.append("--bind_all")
-        else:
-            tensorboard_args.append("--host=localhost")
-
-        # discard the child's banner and notices; the UI already shows the tensorboard URL.
-        try:
-            self.always_on_tensorboard_subprocess = TensorboardProcess(tensorboard_args)
-        except Exception:
-            traceback.print_exc()
-            self.always_on_tensorboard_subprocess = None
-
-    def _stop_always_on_tensorboard(self):
-        if self.always_on_tensorboard_subprocess:
-            try:
-                self.always_on_tensorboard_subprocess.terminate()
-                self.always_on_tensorboard_subprocess.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                self.always_on_tensorboard_subprocess.kill()
-            except Exception:
-                pass
-            finally:
-                self.always_on_tensorboard_subprocess = None
-
-    def _on_workspace_dir_change(self, new_workspace_dir: str):
-        if new_workspace_dir != self.current_workspace_dir:
-            self.current_workspace_dir = new_workspace_dir
-
-            if self.train_config.tensorboard_always_on and self.always_on_tensorboard_subprocess:
-                self._start_always_on_tensorboard()
-
-    def _on_workspace_dir_change_trace(self, *args):
-        new_workspace_dir = self.train_config.workspace_dir
-        if new_workspace_dir != self.current_workspace_dir:
-            self.current_workspace_dir = new_workspace_dir
-
-            if self.train_config.tensorboard_always_on and self.always_on_tensorboard_subprocess:
-                self._start_always_on_tensorboard()
-
-    def _on_always_on_tensorboard_toggle(self):
-        if self.train_config.tensorboard_always_on:
-            if not (self.training_thread and self.train_config.tensorboard):
-                self._start_always_on_tensorboard()
-        else:
-            if not (self.training_thread and self.train_config.tensorboard):
-                self._stop_always_on_tensorboard()
+    def _on_tensorboard_error(self, message: str):
+        if self.view is not None:
+            self.view.schedule_on_main_thread(
+                lambda msg=message: self.view.show_warning("TensorBoard Warning", msg)
+            )
 
     def open_tensorboard(self):
-        webbrowser.open("http://localhost:" + str(self.train_config.tensorboard_port), new=0, autoraise=False)
+        self.tensorboard.open_in_browser(self.train_config)
 
     def open_dataset_tool(self, parent, view_cls):
         return CaptionUIController(None, False).create_window(parent, view_cls)
@@ -276,29 +212,55 @@ class TrainUIController:
             on_update_status=self.on_update_status,
         )
 
-        trainer = create.create_trainer(self.train_config, self.training_callbacks, self.training_commands, reattach=self.view.get_cloud_reattach())
+        trainer = None
         try:
-            trainer.start()
-            if self.train_config.cloud.enabled:
-                self.view.sync_cloud_secrets()
+            self.tensorboard.begin_training(
+                self.train_config,
+                use_tunnel=self.train_config.cloud.enabled and self.train_config.cloud.tensorboard_tunnel,
+            )
+            try:
+                trainer = create.create_trainer(
+                    self.train_config,
+                    self.training_callbacks,
+                    self.training_commands,
+                    reattach=self.view.get_cloud_reattach(),
+                    on_tensorboard_error=self.tensorboard.report_error,
+                )
+                trainer.start()
+                if self.train_config.cloud.enabled:
+                    self.view.sync_cloud_secrets()
 
-            # Reset session tracking - actual values captured on first progress callback
-            self.start_total_steps = None
-            self.start_time = time.monotonic()
-            trainer.train()
-        except Exception as e:
-            if self.train_config.cloud.enabled:
-                self.view.sync_cloud_secrets()
-            error_caught = True
-            if isinstance(e, GatedRepoError):
-                error_message = self.__report_gated_repo_error()
-            else:
-                traceback.print_exc()
-        finally:
+                # Reset session tracking - actual values captured on first progress callback
+                self.start_total_steps = None
+                self.start_time = time.monotonic()
+                trainer.train()
+            except Exception as e:
+                if self.train_config.cloud.enabled:
+                    self.view.sync_cloud_secrets()
+                error_caught = True
+                if isinstance(e, GatedRepoError):
+                    error_message = self.__report_gated_repo_error()
+                else:
+                    traceback.print_exc()
+
+            # The exception handler has exited, releasing the traceback and batch tensors
+            # before fragmentation reporting, backup, and final model saving.
             if self.train_config.debug_mode or os.environ.get("OT_DEBUG_PROFILES") == "1":
                 print_fragmentation("training run, at stop")
 
-        trainer.end()
+            if trainer is not None:
+                try:
+                    trainer.end()
+                except Exception:
+                    if self.train_config.cloud.enabled:
+                        self.view.sync_cloud_secrets()
+                    error_caught = True
+                    traceback.print_exc()
+        except BaseException:
+            error_caught = True
+            raise
+        finally:
+            self.tensorboard.end_training(self.train_config, failed=error_caught)
 
         # clear gpu memory
         del trainer
@@ -317,11 +279,8 @@ class TrainUIController:
         else:
             self.on_update_status("Stopped")
 
-        # queue UI update on Tk main thread; on_training_stopped applies shared styles, avoid potential race/crash
+        # queue UI update on main thread; on_training_stopped applies shared styles, avoid potential race/crash
         self.view.schedule_on_main_thread(lambda: self.view.on_training_stopped(error_caught))
-
-        if self.train_config.tensorboard_always_on and not self.always_on_tensorboard_subprocess:
-            self.view.schedule_on_main_thread(self._start_always_on_tensorboard)
 
     def sync_run_name(self, *, is_new_invocation: bool = False):
         name = prepare_run_name(self.train_config.training_method, self.train_config.run_name_mode,
@@ -347,9 +306,6 @@ class TrainUIController:
 
             self.view.save_default()
             self.view.on_training_started()
-
-            if self.train_config.tensorboard and not self.train_config.tensorboard_always_on and self.always_on_tensorboard_subprocess:
-                self._stop_always_on_tensorboard()
 
             self.training_commands = TrainCommands()
             torch_gc()

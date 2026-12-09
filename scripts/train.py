@@ -10,6 +10,7 @@ from modules.util.callbacks.TrainCallbacks import TrainCallbacks
 from modules.util.commands.TrainCommands import TrainCommands
 from modules.util.config.SecretsConfig import SecretsConfig
 from modules.util.config.TrainConfig import TrainConfig
+from modules.util.tensorboard_util import TensorboardManager
 
 
 def main():
@@ -44,18 +45,25 @@ def main():
         if args.secrets_path is not None:
             raise
 
-    trainer = create.create_trainer(train_config, callbacks, commands)
-
-    trainer.start()
+    tensorboard_manager = TensorboardManager(persistent=False)
+    use_tunnel = train_config.cloud.enabled and train_config.cloud.tensorboard_tunnel
+    trainer = create.create_trainer(
+        train_config,
+        callbacks,
+        commands,
+        on_tensorboard_error=tensorboard_manager.report_error,
+    )
 
     canceled = False
-    try:
-        trainer.train()
-    except KeyboardInterrupt:
-        canceled = True
+    with tensorboard_manager.training_session(train_config, use_tunnel=use_tunnel):
+        try:
+            trainer.start()
+            trainer.train()
+        except KeyboardInterrupt:
+            canceled = True
 
-    if not canceled or train_config.backup_before_save:
-        trainer.end()
+        if not canceled or train_config.backup_before_save:
+            trainer.end()
 
     if canceled:
         raise SystemExit(1)
