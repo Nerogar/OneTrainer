@@ -84,6 +84,16 @@ function Invoke-Run {
 
 #region Platform Detection
 
+function Test-IntelGpu {
+    $GPU = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue |
+        Where-Object {
+            $_.PNPDeviceID -like 'PCI\VEN_8086*' -and
+            $_.ConfigManagerErrorCode -eq 0
+        }
+
+    return [bool]$GPU
+}
+
 function Get-Platform {
     $platform = $env:OT_PLATFORM
     if ($platform -ne "detect") {
@@ -111,6 +121,13 @@ function Get-Platform {
         Write-OTDebug "AMD GPU detected via hipInfo."
         Write-OTDebug "ROCm is experimental on Windows."
         return "rocm"
+    }
+
+    # check if Intel
+    if (Test-IntelGpu) {
+        Write-OTDebug "Intel GPU detected."
+        Write-OTDebug "XPU is experimental on Windows."
+        return "xpu"
     }
 
     Write-OTDebug "No supported GPU detected, falling back to CPU."

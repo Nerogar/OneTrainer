@@ -335,6 +335,19 @@ function get_cuda_requirements_path {
     echo "${default_reqs}"
 }
 
+function has_intel_gpu {
+    local vendor
+
+    for vendor in /sys/class/drm/renderD*/device/vendor; do
+        if [[ -r "$vendor" ]] &&
+           [[ "$(cat "$vendor")" == "0x8086" ]]; then
+            return 0
+        fi
+    done
+
+    return 1
+}
+
 # Determines which requirements.txt file we need to install.
 function get_platform_requirements_path {
     # NOTE: The user can override our platform detection via the environment.
@@ -354,6 +367,9 @@ function get_platform_requirements_path {
         elif [[ -e "/dev/kfd" ]]; then
             # AMD graphics.
             platform_reqs="requirements-rocm.txt"
+        elif has_intel_gpu; then
+            # Intel GPU graphics.
+            platform_reqs="requirements-xpu.txt"
         else
             # No GPU acceleration.
             platform_reqs="requirements-default.txt"
