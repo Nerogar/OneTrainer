@@ -70,6 +70,18 @@ class BaseGeneralTabView:
               extra_validate=check_range(lower=1, upper=65535, message="Port must be between 1 and 65535"))
         return start_row + 3
 
+    def _build_wandb(self, frame, controller, ui_state, start_row: int = 0) -> int:
+        field = partial(self.components.labeled_field, frame, ui_state)
+        field(start_row, self.components.switch, "wandb", "Enable W&B",
+              "Log training loss and learning rates to Weights & Biases in addition to Tensorboard. "
+              "Online logging sends these metrics to your W&B project. Requires the optional wandb package.")
+        field(start_row + 1, self.components.entry, "wandb_project", "W&B Project",
+              "The Weights & Biases project that receives training metrics")
+        field(start_row + 2, self.components.switch, "wandb_offline", "Offline W&B",
+              "Save W&B metrics locally without signing in or uploading them. "
+              "The model's Offline Mode also forces offline W&B logging.")
+        return start_row + 3
+
     def _build_validation(self, frame, controller, ui_state):
         field = partial(self.components.labeled_field, frame, ui_state)
         field(0, self.components.time_entry, "validate_after", "Validate after",
@@ -184,6 +196,7 @@ class GeneralTabView(BaseGeneralTabView, QWidget):
             ("Main", self._build_main),
             ("Debugging", self._build_debugging),
             ("Tensorboard", self._build_tensorboard),
+            ("Weights & Biases", self._build_wandb),
         ):
             self.components.header_label(left, row, 0, title, top_spacing=8 if row else 0, colspan=2)
             row = builder(left, controller, ui_state, start_row=row + 1)

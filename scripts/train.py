@@ -10,7 +10,7 @@ from modules.util.callbacks.TrainCallbacks import TrainCallbacks
 from modules.util.commands.TrainCommands import TrainCommands
 from modules.util.config.SecretsConfig import SecretsConfig
 from modules.util.config.TrainConfig import TrainConfig
-from modules.util.tensorboard_util import TensorboardManager
+from modules.util.training_log_util import TrainingLogManager
 
 
 def main():
@@ -45,7 +45,8 @@ def main():
         if args.secrets_path is not None:
             raise
 
-    tensorboard_manager = TensorboardManager(persistent=False)
+    tensorboard_manager = TrainingLogManager(persistent=False)
+    callbacks.set_on_log_scalar(tensorboard_manager.add_scalar)
     use_tunnel = train_config.cloud.enabled and train_config.cloud.tensorboard_tunnel
     trainer = create.create_trainer(
         train_config,
@@ -65,8 +66,8 @@ def main():
         if not canceled or train_config.backup_before_save:
             trainer.end()
 
-    if canceled:
-        raise SystemExit(1)
+        if canceled:
+            raise SystemExit(1)
 
 
 if __name__ == '__main__':

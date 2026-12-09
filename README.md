@@ -14,6 +14,7 @@ OneTrainer is a one-stop solution for all your Diffusion training needs.
 -   **Automatic backups**: Fully back up your training progress regularly during training. This includes all information to seamlessly continue training
 -   **Image augmentation**: Apply random transforms such as rotation, brightness, contrast or saturation to each image sample to quickly create a more diverse dataset
 -   **TensorBoard**: A simple TensorBoard integration to track the training progress
+-   **Weights & Biases**: Optional [training loss and learning rate logging](docs/WeightsAndBiases.md), including offline runs
 -   **Multiple prompts per image**: Train the model on multiple different prompts per image sample
 -   **Noise Scheduler Rescaling**: From the paper
     [Common Diffusion Noise Schedules and Sample Steps are Flawed](https://arxiv.org/abs/2305.08891)

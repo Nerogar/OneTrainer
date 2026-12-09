@@ -15,7 +15,7 @@ from modules.util.callbacks.TrainCallbacks import TrainCallbacks
 from modules.util.commands.TrainCommands import TrainCommands
 from modules.util.config.SecretsConfig import SecretsConfig
 from modules.util.config.TrainConfig import TrainConfig
-from modules.util.tensorboard_util import TensorboardManager
+from modules.util.training_log_util import TrainingLogManager
 
 
 def write_request(filename,name, *params):
@@ -78,7 +78,8 @@ def main():
         if args.secrets_path is not None:
             raise
 
-    tensorboard_manager = TensorboardManager(persistent=False)
+    tensorboard_manager = TrainingLogManager(persistent=False)
+    callbacks.set_on_log_scalar(tensorboard_manager.add_scalar)
     trainer = create.create_trainer(train_config, callbacks, commands)
 
     if args.command_path:

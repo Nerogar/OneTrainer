@@ -19,8 +19,8 @@ from modules.util.callbacks.TrainCallbacks import TrainCallbacks
 from modules.util.commands.TrainCommands import TrainCommands
 from modules.util.config.TrainConfig import TrainConfig, prepare_run_name
 from modules.util.profiling_util import PeakMemoryRecorder
-from modules.util.tensorboard_util import TensorboardManager
 from modules.util.torch_util import print_fragmentation, torch_gc
+from modules.util.training_log_util import TrainingLogManager
 from modules.util.TrainProgress import TrainProgress
 from modules.util.ui.validation import flush_and_validate_all
 
@@ -41,7 +41,7 @@ class TrainUIController:
         self.training_thread = None
         self.training_callbacks: TrainCallbacks | None = None
         self.training_commands: TrainCommands | None = None
-        self.tensorboard = TensorboardManager(persistent=True, on_error=self._on_tensorboard_error)
+        self.tensorboard = TrainingLogManager(persistent=True, on_error=self._on_tensorboard_error)
         self.start_time: float | None = None
         self.start_total_steps: int | None = None
 
@@ -210,6 +210,7 @@ class TrainUIController:
         self.training_callbacks = TrainCallbacks(
             on_update_train_progress=self.on_update_train_progress,
             on_update_status=self.on_update_status,
+            on_log_scalar=self.tensorboard.add_scalar,
         )
 
         trainer = None

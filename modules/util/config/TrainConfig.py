@@ -494,6 +494,9 @@ class TrainConfig(BaseConfig):
     tensorboard_mode: TensorboardMode
     tensorboard_expose: bool
     tensorboard_port: int
+    wandb: bool
+    wandb_project: str
+    wandb_offline: bool
     validation: bool
     validation_timesteps: str
     validation_report_per_concept: bool
@@ -1250,6 +1253,9 @@ class TrainConfig(BaseConfig):
         data.append(("tensorboard_mode", TensorboardMode.TRAIN_ONLY, TensorboardMode, False))
         data.append(("tensorboard_expose", False, bool, False))
         data.append(("tensorboard_port", 6006, int, False))
+        data.append(("wandb", False, bool, False))
+        data.append(("wandb_project", "onetrainer", str, False))
+        data.append(("wandb_offline", False, bool, False))
         data.append(("validation", False, bool, False))
         data.append(("validation_timesteps", "499", str, False))
         data.append(("validation_report_per_concept", False, bool, False))

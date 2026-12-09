@@ -712,6 +712,7 @@ class GenericTrainer(BaseTrainer):
                 raise RuntimeError("Training loss became NaN. This may be due to invalid parameters, precision issues, or a bug in the loss computation.")
 
             self.tensorboard.add_scalar("loss/train_step", loss_value, loss_step)
+            self.callbacks.on_log_scalar("loss/train_step", loss_value, loss_step)
             ema_loss = ema_loss or loss_value
             ema_loss_steps += 1
             ema_loss_decay = min(0.99, 1 - (1 / ema_loss_steps))
@@ -722,6 +723,7 @@ class GenericTrainer(BaseTrainer):
                     'smooth loss': ema_loss,
                 })
             self.tensorboard.add_scalar("smooth_loss/train_step", ema_loss, loss_step)
+            self.callbacks.on_log_scalar("smooth_loss/train_step", ema_loss, loss_step)
 
         epochs = range(train_progress.epoch, self.config.epochs, 1)
 
@@ -884,7 +886,8 @@ class GenericTrainer(BaseTrainer):
 
                         if multi.is_master():
                             self.model_setup.report_to_tensorboard(
-                                self.model, self.config, lr_scheduler, self.tensorboard
+                                self.model, self.config, lr_scheduler, self.tensorboard,
+                                on_scalar=self.callbacks.on_log_scalar,
                             )
 
                             accum_loss_cpu, accum_loss_step = accum_loss_exchange.exchange(accum_loss, train_progress.global_step)

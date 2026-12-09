@@ -1,4 +1,5 @@
 from abc import ABCMeta, abstractmethod
+from collections.abc import Callable
 from contextlib import contextmanager
 
 from modules.model.BaseModel import BaseModel
@@ -138,6 +139,7 @@ class BaseModelSetup(
             config: TrainConfig,
             scheduler: LRScheduler,
             tensorboard: SummaryWriter,
+            on_scalar: Callable[[str, float, int], None] | None = None,
     ):
         lrs = scheduler.get_last_lr()
         parameters = model.parameters.display_name_mapping
@@ -170,6 +172,8 @@ class BaseModelSetup(
             tensorboard.add_scalar(
                 f"lr/{name}", lr, model.train_progress.global_step
             )
+            if on_scalar is not None:
+                on_scalar(f"lr/{name}", lr, model.train_progress.global_step)
 
         if hasattr(model.optimizer, 'kourkoutas_helper') and model.optimizer.kourkoutas_helper is not None:
             stats = model.optimizer.kourkoutas_helper.last_beta2_stats
