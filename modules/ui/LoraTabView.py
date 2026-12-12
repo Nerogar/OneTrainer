@@ -84,6 +84,11 @@ class BaseLoraTabView:
                                   tooltip="Limits the spectral norm of the OFT matrix using a power iteration estimate. Start at 0.95 for longer runs. Lower values limit adaptation; keep below 1 for stability. Leave blank to disable (default).")
             self.components.entry(master, 5, 1, ui_state, "oft_clipped_norm", max_width=7)
 
+            # CANS OFT
+            self.components.label(master, 5, 3, "Accelerated Newton-Schulz",
+                                  tooltip="Replaces OFT approximation with Chebyshev-Optimized Newton-Schulz (CANS) to improve orthogonalization stability and reduce error without the high computational cost of the exact solver. This is compatible with Matrix Exponential Mode.")
+            self.components.switch(master, 5, 4, ui_state, "oft_cans")
+
             # DoRA-OFT (DOFT)
             self.components.label(master, 3, 3, "DoRA OFT (DOFT)",
                              tooltip="Combines Weight-Decomposed Low-Rank Adaptation (DoRA) with OFT. By decoupling the weight into magnitude and direction components, it achieves the superior training dynamics of DoRA but with the stability and performance of OFT. Because OFT is norm-preserving, it avoids the heavy re-calculations typically found in standard DoRA, resulting in faster training (same speed as standard OFT) and better convergence.")
