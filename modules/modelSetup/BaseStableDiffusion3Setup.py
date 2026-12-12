@@ -220,7 +220,13 @@ class BaseStableDiffusion3Setup(
             vae_scaling_factor = model.vae.config['scaling_factor']
             vae_shift_factor = model.vae.config['shift_factor']
 
-            text_encoder_output, pooled_text_encoder_output = model.combine_text_encoder_output(*model.encode_text(
+            (
+                text_encoder_1_output,
+                text_encoder_2_output,
+                text_encoder_3_output,
+                pooled_text_encoder_1_output,
+                pooled_text_encoder_2_output,
+            ) = model.encode_text(
                 train_device=self.train_device,
                 batch_size=batch['latent_image'].shape[0],
                 rand=rand,
@@ -247,15 +253,32 @@ class BaseStableDiffusion3Setup(
                 text_encoder_2_dropout_probability=config.text_encoder_2.dropout_probability if not deterministic else None,
                 text_encoder_3_dropout_probability=config.text_encoder_3.dropout_probability if not deterministic else None,
                 apply_attention_mask=config.transformer.attention_mask,
-            ))
+            )
 
             if config.cep_gamma > 0 and not deterministic:
-                text_encoder_output = self._apply_conditional_embedding_perturbation(
-                    text_encoder_output, config.cep_gamma, generator
+                text_encoder_1_output = self._apply_conditional_embedding_perturbation(
+                    text_encoder_1_output, config.cep_gamma, generator
                 )
-                pooled_text_encoder_output = self._apply_conditional_embedding_perturbation(
-                    pooled_text_encoder_output, config.cep_gamma, generator
+                text_encoder_2_output = self._apply_conditional_embedding_perturbation(
+                    text_encoder_2_output, config.cep_gamma, generator
                 )
+                text_encoder_3_output = self._apply_conditional_embedding_perturbation(
+                    text_encoder_3_output, config.cep_gamma, generator
+                )
+                pooled_text_encoder_1_output = self._apply_conditional_embedding_perturbation(
+                    pooled_text_encoder_1_output, config.cep_gamma, generator
+                )
+                pooled_text_encoder_2_output = self._apply_conditional_embedding_perturbation(
+                    pooled_text_encoder_2_output, config.cep_gamma, generator
+                )
+
+            text_encoder_output, pooled_text_encoder_output = model.combine_text_encoder_output(
+                text_encoder_1_output,
+                text_encoder_2_output,
+                text_encoder_3_output,
+                pooled_text_encoder_1_output,
+                pooled_text_encoder_2_output,
+            )
 
             latent_image = batch['latent_image']
             scaled_latent_image = (latent_image - vae_shift_factor) * vae_scaling_factor

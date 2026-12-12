@@ -148,7 +148,7 @@ class ModelSetupNoiseMixin(metaclass=ABCMeta):
             Scales noise relative to the actual RMS/std of the embedding tokens,
             making gamma invariant across different text encoders (CLIP, T5, Qwen).
         If relative_to_magnitude=False:
-            Uses the raw paper formula: delta ~ U(-(gamma/sqrt(d), gamma/sqrt(d))
+            Uses the raw paper formula: delta ~ U(-gamma/sqrt(d), gamma/sqrt(d))
         """
         def _perturb_cep(tensor: Tensor) -> Tensor:
             # d denotes the dimension of c_theta(y)
@@ -156,7 +156,7 @@ class ModelSetupNoiseMixin(metaclass=ABCMeta):
 
             if relative_to_magnitude:
                 # Compute token-wise RMS (magnitude-aware): ||x||_2 / sqrt(d)
-                token_rms = tensor.pow(2).mean(dim=-1, keepdim=True).sqrt()
+                token_rms = tensor.float().pow(2).mean(dim=-1, keepdim=True).sqrt().to(dtype=tensor.dtype)
                 scale = math.sqrt(3.0) * gamma * token_rms
             else:
                 # Original paper formulation (assumes unit-variance embeddings)

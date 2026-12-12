@@ -237,9 +237,10 @@ class BaseWuerstchenSetup(
                 text_embedding = self._apply_conditional_embedding_perturbation(
                     text_embedding, config.cep_gamma, generator
                 )
-                pooled_text_text_embedding = self._apply_conditional_embedding_perturbation(
-                    pooled_text_text_embedding, config.cep_gamma, generator
-                )
+                if pooled_text_text_embedding is not None:
+                    pooled_text_text_embedding = self._apply_conditional_embedding_perturbation(
+                        pooled_text_text_embedding, config.cep_gamma, generator
+                    )
 
             latent_input = scaled_noisy_latent_image
 
