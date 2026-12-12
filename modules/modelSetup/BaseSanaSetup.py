@@ -175,19 +175,17 @@ class BaseSanaSetup(
 
             latent_noise = self._create_noise(scaled_latent_image, config, generator)
 
-            timestep = self._get_timestep_discrete(
-                model.noise_scheduler.config['num_train_timesteps'],
+            timestep = self._get_timestep_continuous(
                 deterministic,
                 generator,
                 scaled_latent_image.shape[0],
                 config,
             )
 
-            scaled_noisy_latent_image, sigma = self._add_noise_discrete(
+            scaled_noisy_latent_image, sigma = self._add_noise_continuous(
                 scaled_latent_image,
                 latent_noise,
                 timestep,
-                model.noise_scheduler.betas,
             )
 
             if config.model_type.has_mask_input() and config.model_type.has_conditioning_image_input():
@@ -201,7 +199,7 @@ class BaseSanaSetup(
                 latent_input.to(dtype=config.train_dtype.torch_dtype()),
                 encoder_hidden_states=text_encoder_output.to(dtype=config.train_dtype.torch_dtype()),
                 encoder_attention_mask=text_encoder_attention_mask.to(dtype=config.train_dtype.torch_dtype()),
-                timestep=timestep,
+                timestep=sigma.flatten() * model.noise_scheduler.config['num_train_timesteps'],
             ).sample
 
             flow = latent_noise - scaled_latent_image
@@ -232,12 +230,10 @@ class BaseSanaSetup(
             data: dict,
             config: TrainConfig,
     ) -> Tensor:
-        return self._diffusion_losses(
+        return self._flow_matching_losses(
             batch=batch,
             data=data,
             config=config,
-            train_device=self.train_device,
-            betas=model.noise_scheduler.betas,
         ).mean()
 
     def prepare_text_caching(self, model: SanaModel, config: TrainConfig):
