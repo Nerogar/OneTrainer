@@ -61,10 +61,10 @@ class EMAModuleWrapper:
         ]
 
     def copy_ema_to(self, parameters: Iterable[torch.nn.Parameter], store_temp: bool = True) -> None:
-        if store_temp:
-            self.temp_stored_parameters = [parameter.detach().cpu() for parameter in parameters]
-
         parameters = list(parameters)
+        if store_temp:
+            self.temp_stored_parameters = [parameter.detach().to("cpu", copy=True) for parameter in parameters]
+
         for ema_parameter, parameter in zip(self.ema_parameters, parameters, strict=True):
             parameter.data.copy_(ema_parameter.to(parameter.device).data)
 
