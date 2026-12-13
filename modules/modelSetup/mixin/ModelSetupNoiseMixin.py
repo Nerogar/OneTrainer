@@ -198,22 +198,16 @@ class ModelSetupNoiseMixin(metaclass=ABCMeta):
                 )
                 u = m.sample((batch_size,))
         elif config.timestep_distribution == TimestepDistribution.INVERTED_PARABOLA:
-            # The density is 2 - curvature * z^2, with z = timestep - 0.5 on a scale from 0 to 1, cut off where it
-            # would be negative. Same as for the other distributions, a uniform random number is converted by the
-            # inverse of the cumulative distribution:
-            #
-            # - With r = sqrt(2 / curvature), the density is proportional to 1 - (z / r)^2. It is 0 at z = +-r.
-            # - Its integral from the center to z is z - z^3 / (3 * r^2).
-            # - Substituting z = 2 * r * sin(a) simplifies that to 2 / 3 * r * sin(3 * a),
-            #   because sin(3 * a) = 3 * sin(a) - 4 * sin(a)^3. This can be inverted using asin.
-            # - z_max is the end of the distribution: either the end of the timestep range, or r.
-            # - sin_max is sin(3 * a) at z_max. A uniform sin(3 * a) from -sin_max to sin_max results in the parabola.
+            # Density: 2 - curvature * z^2, with z = -0.5 to 0.5 (timestep 0 to 1000), cut off where it's negative
+            # (curvature > 8). To draw from it, invert its integral, which is proportional to z - z^3 / (3 * r^2), with
+            # r = sqrt(2 / curvature). Substituting z = 2 * r * sin(a) turns that into 2 / 3 * r * sin(3 * a), which can
+            # be inverted using asin.
             curvature = config.timestep_parabola_curvature
             u = torch.rand(batch_size, generator=generator, device=generator.device)
             if curvature != 0:  # 0 is a uniform distribution
                 r = math.sqrt(2.0 / curvature)
-                z_max = min(0.5, r)
-                sin_max = 1.5 * (z_max / r) - 0.5 * (z_max / r) ** 3
+                z_max = min(0.5, r)  # end of the distribution
+                sin_max = 1.5 * (z_max / r) - 0.5 * (z_max / r) ** 3  # sin(3 * a) at z_max
                 u = 0.5 + 2.0 * r * torch.sin(torch.asin(sin_max * (2.0 * u - 1.0)) / 3.0)
         else:
             raise NotImplementedError(f"Timestep distribution {config.timestep_distribution} not implemented")
