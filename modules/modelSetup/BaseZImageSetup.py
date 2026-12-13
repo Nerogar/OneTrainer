@@ -87,7 +87,7 @@ class BaseZImageSetup(
                 shift = shift if config.dynamic_timestep_shifting else config.timestep_shift,
             )
 
-            scaled_noisy_latent_image, sigma = self._add_noise_continuous(
+            scaled_noisy_latent_image = self._add_noise_continuous(
                 scaled_latent_image,
                 latent_noise,
                 timestep,
@@ -97,7 +97,7 @@ class BaseZImageSetup(
 
             output_list = model.transformer(
                 latent_input_list,
-                1.0 - sigma.flatten(),
+                1.0 - timestep / 1000,
                 text_encoder_output,
                 return_dict=True
             ).sample
@@ -115,7 +115,8 @@ class BaseZImageSetup(
 
             if config.debug_mode:
                 with torch.no_grad():
-                    predicted_scaled_latent_image = scaled_noisy_latent_image - predicted_flow * sigma
+                    predicted_scaled_latent_image = self._predicted_scaled_latent_image(
+                        scaled_noisy_latent_image, predicted_flow, timestep)
                     self._save_tokens("7-prompt", batch['tokens'], model.tokenizer, config, train_progress)
                     self._save_latent("1-noise", latent_noise, config, train_progress)
                     self._save_latent("2-noisy_image", scaled_noisy_latent_image, config, train_progress)

@@ -177,7 +177,7 @@ class BaseSanaSetup(
                 config,
             )
 
-            scaled_noisy_latent_image, sigma = self._add_noise_continuous(
+            scaled_noisy_latent_image = self._add_noise_continuous(
                 scaled_latent_image,
                 latent_noise,
                 timestep,
@@ -194,7 +194,7 @@ class BaseSanaSetup(
                 latent_input.to(dtype=config.train_dtype.torch_dtype()),
                 encoder_hidden_states=text_encoder_output.to(dtype=config.train_dtype.torch_dtype()),
                 encoder_attention_mask=text_encoder_attention_mask.to(dtype=config.train_dtype.torch_dtype()),
-                timestep=sigma.flatten() * model.noise_scheduler.config['num_train_timesteps'],
+                timestep=timestep,
             ).sample
 
             flow = latent_noise - scaled_latent_image
@@ -207,7 +207,8 @@ class BaseSanaSetup(
 
             if self.debug_mode:
                 with torch.no_grad():
-                    predicted_scaled_latent_image = scaled_noisy_latent_image - predicted_flow * sigma
+                    predicted_scaled_latent_image = self._predicted_scaled_latent_image(
+                        scaled_noisy_latent_image, predicted_flow, timestep)
                     self._save_tokens("7-prompt", batch['tokens'], model.tokenizer, config, train_progress)
                     self._save_latent("1-noise", latent_noise, config, train_progress)
                     self._save_latent("2-noisy_image", scaled_noisy_latent_image, config, train_progress)

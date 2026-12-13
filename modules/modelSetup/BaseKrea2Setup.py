@@ -88,7 +88,7 @@ class BaseKrea2Setup(
                 shift = shift if config.dynamic_timestep_shifting else config.timestep_shift,
             )
 
-            scaled_noisy_latent_image, sigma = self._add_noise_continuous(
+            scaled_noisy_latent_image = self._add_noise_continuous(
                 scaled_latent_image,
                 latent_noise,
                 timestep,
@@ -111,7 +111,7 @@ class BaseKrea2Setup(
             packed_predicted_flow = model.transformer(
                 hidden_states=packed_latent_input.to(dtype=model.train_dtype.torch_dtype()),
                 encoder_hidden_states=text_encoder_output.to(dtype=model.train_dtype.torch_dtype()),
-                timestep=sigma.flatten(),
+                timestep=timestep / 1000,
                 position_ids=position_ids,
                 encoder_attention_mask=text_attention_mask,
                 return_dict=False,
@@ -133,7 +133,8 @@ class BaseKrea2Setup(
 
             if config.debug_mode:
                 with torch.no_grad():
-                    predicted_scaled_latent_image = scaled_noisy_latent_image - predicted_flow * sigma
+                    predicted_scaled_latent_image = self._predicted_scaled_latent_image(
+                        scaled_noisy_latent_image, predicted_flow, timestep)
                     self._save_tokens("7-prompt", batch['tokens'], model.tokenizer, config, train_progress)
                     self._save_latent("1-noise", latent_noise, config, train_progress)
                     self._save_latent("2-noisy_image", scaled_noisy_latent_image, config, train_progress)

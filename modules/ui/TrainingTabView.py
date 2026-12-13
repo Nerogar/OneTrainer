@@ -41,6 +41,9 @@ class BaseTrainingTabView(ABC):
     @abstractmethod
     def open_timestep_distribution(self): pass
 
+    @abstractmethod
+    def create_distribution_parameters(self, frame, row, ui_state): pass
+
     def build(self, column_0, column_1, column_2, controller, ui_state):
         model_type = controller.config.model_type
         if model_type.is_stable_diffusion():
@@ -764,23 +767,16 @@ class BaseTrainingTabView(ABC):
 
         # min noising strength
         self.components.label(frame, 4, 0, "Min Noising Strength",
-                              tooltip="Specifies the minimum noising strength used during training. This can help to improve composition, but prevents finer details from being trained")
+                              tooltip="Specifies the minimum noising strength used during training. This can help to improve composition, but prevents finer details from being trained. Applied before timestep shifting, so the actual minimum timestep is higher if the shift is above 1.")
         self.components.entry(frame, 4, 1, ui_state, "min_noising_strength", max_width=7, required=True)
 
         # max noising strength
         self.components.label(frame, 5, 0, "Max Noising Strength",
-                              tooltip="Specifies the maximum noising strength used during training. This can be useful to reduce overfitting, but also reduces the impact of training samples on the overall image composition")
+                              tooltip="Specifies the maximum noising strength used during training. This can be useful to reduce overfitting, but also reduces the impact of training samples on the overall image composition. Applied before timestep shifting, so the actual maximum timestep is higher if the shift is above 1.")
         self.components.entry(frame, 5, 1, ui_state, "max_noising_strength", max_width=7, required=True)
 
-        # noising weight
-        self.components.label(frame, 6, 0, "Noising Weight",
-                              tooltip="Controls the weight parameter of the timestep distribution function. Use the preview to see more details.")
-        self.components.entry(frame, 6, 1, ui_state, "noising_weight", max_width=7, required=True)
-
-        # noising bias
-        self.components.label(frame, 7, 0, "Noising Bias",
-                              tooltip="Controls the bias parameter of the timestep distribution function. Use the preview to see more details.")
-        self.components.entry(frame, 7, 1, ui_state, "noising_bias", max_width=7, required=True)
+        # parameters of the selected distribution
+        self.create_distribution_parameters(frame, 6, ui_state)
 
         # timestep shift
         self.components.label(frame, 8, 0, "Timestep Shift",
@@ -968,3 +964,6 @@ class TrainingTabView(BaseTrainingTabView, QWidget, metaclass=QtABCMeta):
 
     def open_timestep_distribution(self):
         TimestepDistributionWindowView(self, TimestepDistributionWindowController(self.controller.config), self.ui_state).exec()
+
+    def create_distribution_parameters(self, frame, row, ui_state):
+        TimestepDistributionWindowView.create_distribution_parameters(frame, row, ui_state, max_width=7)

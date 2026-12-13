@@ -160,7 +160,6 @@ class BasePixArtAlphaSetup(
             latent_noise = self._create_noise(scaled_latent_image, config, generator)
 
             timestep = self._get_timestep_discrete(
-                model.noise_scheduler.config['num_train_timesteps'],
                 deterministic,
                 generator,
                 scaled_latent_image.shape[0],

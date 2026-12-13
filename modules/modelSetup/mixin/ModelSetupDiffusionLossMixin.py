@@ -321,7 +321,9 @@ class ModelSetupDiffusionLossMixin(metaclass=ABCMeta):
                 case LossWeight.CONSTANT:
                     pass
                 case LossWeight.SIGMA:
-                    losses *= data['timestep'].to(device=losses.device, dtype=losses.dtype)
+                    # for flow matching models, sigma = timestep / 1000
+                    sigma = data['timestep'] / 1000
+                    losses *= sigma.to(device=losses.device, dtype=losses.dtype)
                 case _:
                     raise NotImplementedError(f"Loss weight function {config.loss_weight_fn} not implemented for flow matching models")
 

@@ -16,11 +16,9 @@ class ModelSetupNoiseMixin(metaclass=ABCMeta):
     def __init__(self):
         super().__init__()
 
-        self.__weights = None
-        self.__weights_key = None
         self._offset_noise_psi_schedule: Tensor | None = None
-        # timestep used for deterministic predictions, as a fraction of the timestep range
-        self.__deterministic_timestep = 0.5
+        # timestep used for deterministic predictions, from 0 to 1000
+        self.__deterministic_timestep = 500.0
 
     @contextmanager
     def deterministic_timestep(self, timestep: float) -> collections.abc.Generator[None, None, None]:
@@ -135,31 +133,23 @@ class ModelSetupNoiseMixin(metaclass=ABCMeta):
 
     def _get_timestep_discrete(
             self,
-            num_train_timesteps: int,
             deterministic: bool,
             generator: Generator,
             batch_size: int,
             config: TrainConfig,
             shift: float | None = None,
     ) -> Tensor:
-        if deterministic:
-            # -1 is for zero-based indexing
-            value = max(0, min(num_train_timesteps - 1, round(num_train_timesteps * self.__deterministic_timestep) - 1))
-            return torch.full(
-                size=(batch_size,),
-                fill_value=value,
-                dtype=torch.long,
-                device=generator.device,
-            )
-
-        continuous = self._get_timestep_continuous(
-            deterministic=False,
+        timestep = self._get_timestep_continuous(
+            deterministic=deterministic,
             generator=generator,
             batch_size=batch_size,
             config=config,
             shift=shift,
         )
-        return (continuous * num_train_timesteps).clamp(0, num_train_timesteps - 1).int()
+        # Discrete timesteps are indices from 0 to 999. int() rounds down, so each index covers an interval of the same
+        # size: [0, 1) is 0, and [999, 1000) is 999. The clamp only affects a timestep of exactly 1000. That is the
+        # result of a validation timestep of 1000, but practically never drawn, so 999 is not more likely than others.
+        return timestep.int().clamp(0, 999)
 
     def _get_timestep_continuous(
             self,
@@ -169,6 +159,9 @@ class ModelSetupNoiseMixin(metaclass=ABCMeta):
             config: TrainConfig,
             shift: float | None = None,
     ) -> Tensor:
+        """
+        Returns continuous timesteps from 0 (clean) to 1000 (noisiest).
+        """
         if shift is None:
             shift = config.timestep_shift
 
@@ -183,18 +176,12 @@ class ModelSetupNoiseMixin(metaclass=ABCMeta):
         if config.timestep_distribution == TimestepDistribution.UNIFORM:
             u = torch.rand(batch_size, generator=generator, device=generator.device)
         elif config.timestep_distribution == TimestepDistribution.LOGIT_NORMAL:
-            bias = config.noising_bias
-            scale = config.noising_weight + 1.0
-            normal = torch.normal(bias, scale, size=(batch_size,), generator=generator, device=generator.device)
+            std = config.timestep_logit_normal_std
+            normal = torch.normal(0.0, std, size=(batch_size,), generator=generator, device=generator.device)
             u = normal.sigmoid()
-        elif config.timestep_distribution == TimestepDistribution.HEAVY_TAIL:
-            scale = config.noising_weight
-            u = torch.rand(size=(batch_size,), generator=generator, device=generator.device)
-            u = 1.0 - u - scale * (torch.cos(math.pi / 2.0 * u) ** 2.0 - 1.0 + u)
         elif config.timestep_distribution == TimestepDistribution.BETA:
-            # B-TTDM Configuration: Noising Weight -> Alpha, Noising Bias -> Beta
-            alpha = max(1e-4, config.noising_weight)
-            beta = max(1e-4, config.noising_bias)
+            alpha = config.timestep_beta_alpha
+            beta = config.timestep_beta_beta
 
             # B-TTDM Paper optimization (Section 3.3): inverse transform sampling when Beta=1 or Alpha=1
             # so torch.rand respects the caller's generator.
@@ -203,41 +190,38 @@ class ModelSetupNoiseMixin(metaclass=ABCMeta):
             elif abs(alpha - 1.0) < 1e-5:
                 u = 1.0 - torch.rand(batch_size, generator=generator, device=generator.device).pow(1.0 / beta)
             else:
+                # PyTorch's Beta distribution does not accept a generator, so these timesteps
+                # are not reproducible from the seed.
                 m = torch.distributions.Beta(
                     torch.tensor(alpha, device=generator.device),
                     torch.tensor(beta, device=generator.device),
                 )
                 u = m.sample((batch_size,))
-        elif config.timestep_distribution == TimestepDistribution.COS_MAP:
+        elif config.timestep_distribution == TimestepDistribution.INVERTED_PARABOLA:
+            # The density is 2 - curvature * z^2, with z = timestep - 0.5 on a scale from 0 to 1, cut off where it
+            # would be negative. Same as for the other distributions, a uniform random number is converted by the
+            # inverse of the cumulative distribution:
+            #
+            # - With r = sqrt(2 / curvature), the density is proportional to 1 - (z / r)^2. It is 0 at z = +-r.
+            # - Its integral from the center to z is z - z^3 / (3 * r^2).
+            # - Substituting z = 2 * r * sin(a) simplifies that to 2 / 3 * r * sin(3 * a),
+            #   because sin(3 * a) = 3 * sin(a) - 4 * sin(a)^3. This can be inverted using asin.
+            # - z_max is the end of the distribution: either the end of the timestep range, or r.
+            # - sin_max is sin(3 * a) at z_max. A uniform sin(3 * a) from -sin_max to sin_max results in the parabola.
+            curvature = config.timestep_parabola_curvature
             u = torch.rand(batch_size, generator=generator, device=generator.device)
-            u = 0.5 * (1.0 + torch.tan(math.pi * 0.5 * (u - 0.5)))
-        elif config.timestep_distribution in (
-            TimestepDistribution.SIGMOID,
-            TimestepDistribution.INVERTED_PARABOLA,
-        ):
-            grid_size = 4096
-            cache_key = (config.timestep_distribution, config.noising_weight, config.noising_bias, generator.device)
-            if self.__weights is None or self.__weights_key != cache_key:
-                x = torch.linspace(0.5 / grid_size, 1.0 - 0.5 / grid_size, grid_size, device=generator.device)
-                bias = config.noising_bias + 0.5
-                weight = config.noising_weight
-                if config.timestep_distribution == TimestepDistribution.SIGMOID:
-                    weights = 1.0 / (1.0 + torch.exp(-weight * (x - bias)))
-                else:
-                    weights = torch.clamp(-weight * ((x - bias) ** 2) + 2.0, min=0.0)
-                self.__weights = weights
-                self.__weights_key = cache_key
-
-            samples = torch.multinomial(self.__weights, num_samples=batch_size, replacement=True, generator=generator)
-            jitter = torch.rand(batch_size, generator=generator, device=generator.device)
-            u = (samples.to(dtype=torch.float32) + jitter) / grid_size
+            if curvature != 0:  # 0 is a uniform distribution
+                r = math.sqrt(2.0 / curvature)
+                z_max = min(0.5, r)
+                sin_max = 1.5 * (z_max / r) - 0.5 * (z_max / r) ** 3
+                u = 0.5 + 2.0 * r * torch.sin(torch.asin(sin_max * (2.0 * u - 1.0)) / 3.0)
         else:
             raise NotImplementedError(f"Timestep distribution {config.timestep_distribution} not implemented")
 
         u = u.clamp(0.0, 1.0)
         min_strength = float(config.min_noising_strength)
         max_strength = float(config.max_noising_strength)
-        timestep = (min_strength + (max_strength - min_strength) * u).clamp(0.0, 1.0)
+        strength = (min_strength + (max_strength - min_strength) * u).clamp(0.0, 1.0)
 
-        timestep = (shift * timestep) / ((shift - 1.0) * timestep + 1.0)
-        return timestep.clamp(0.0, 1.0).to(dtype=torch.float32)
+        strength = (shift * strength) / ((shift - 1.0) * strength + 1.0)
+        return strength.clamp(0.0, 1.0).to(dtype=torch.float32) * 1000
