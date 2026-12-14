@@ -3,7 +3,6 @@ from abc import ABC, abstractmethod
 from modules.ui.ConfigListView import BaseConfigListView, ConfigListView
 from modules.ui.SampleParamsWindowView import SampleParamsWindowView
 from modules.ui.SamplingTabController import SamplingTabController
-from modules.util.enum.ModelType import ModelType
 from modules.util.ui import pyside6_components
 from modules.util.ui.pyside6_util import QtABCMeta
 
@@ -37,26 +36,19 @@ class BaseSampleWidgetView(ABC):
 
         # width
         self.components.label(frame, 0, 3, "width:")
-        self.width_entry = self.components.entry(frame, 0, 4, ui_state, "width", width=50)
+        self.width_entry = self.components.entry(frame, 0, 4, ui_state, "width", width=50, max_width=5)
 
         # height
         self.components.label(frame, 0, 5, "height:")
-        self.height_entry = self.components.entry(frame, 0, 6, ui_state, "height", width=50)
+        self.height_entry = self.components.entry(frame, 0, 6, ui_state, "height", width=50, max_width=5)
 
         # seed
         self.components.label(frame, 0, 7, "seed:")
-        self.seed_entry = self.components.entry(frame, 0, 8, ui_state, "seed", width=80)
+        self.seed_entry = self.components.entry(frame, 0, 8, ui_state, "seed", width=80, max_width=10)
 
         # prompt
         self.components.label(frame, 0, 9, "prompt:")
-        if self._has_clip_text_encoder:
-            self.prompt_entry = self.components.entry(frame, 0, 10, ui_state, "prompt")
-        else:
-            self.prompt_entry = self.components.text_preview(
-                frame, 0, 10, ui_state, "prompt", lines=2,
-                on_click=lambda: open_command(self.i, ui_state),
-                tooltip="Click to edit the full sample prompt",
-            )
+        self.prompt_entry = self.components.entry(frame, 0, 10, ui_state, "prompt")
 
         # button
         self.button = self.components.icon_button(frame, 0, 11, "...", lambda: open_command(self.i, ui_state))
@@ -99,8 +91,7 @@ class SamplingTabView(ConfigListView, BaseSamplingTabView):
         return self.controller.open_element_window(self.master, self.current_config[i], ui_state, SampleParamsWindowView)
 
     def create_widget(self, master, element, i, open_command, remove_command, clone_command, save_command):
-        return SampleWidgetView(master, element, i, open_command, remove_command, clone_command, save_command,
-                                model_type=self.controller.train_config.model_type)
+        return SampleWidgetView(master, element, i, open_command, remove_command, clone_command, save_command)
 
     def refresh_ui(self):
         self.widgets_initialized = False
@@ -109,15 +100,13 @@ class SamplingTabView(ConfigListView, BaseSamplingTabView):
 
 class SampleWidgetView(BaseSampleWidgetView, QWidget, metaclass=QtABCMeta):
 
-    def __init__(self, master, element, i, open_command, remove_command, clone_command, save_command,
-                 *, model_type: ModelType):
+    def __init__(self, master, element, i, open_command, remove_command, clone_command, save_command):
         QWidget.__init__(self, master)
         BaseSampleWidgetView.__init__(self, pyside6_components)
 
         from modules.util.ui.PySide6UIState import PySide6UIState
         self.element = element
         self.ui_state = PySide6UIState(element)
-        self._has_clip_text_encoder = model_type.has_clip_text_encoder()
 
         pyside6_components._layout(self).setColumnStretch(10, 1)
 
@@ -133,8 +122,7 @@ class SampleWidgetView(BaseSampleWidgetView, QWidget, metaclass=QtABCMeta):
         self.width_entry.editingFinished.connect(save_command)
         self.height_entry.editingFinished.connect(save_command)
         self.seed_entry.editingFinished.connect(save_command)
-        if self._has_clip_text_encoder:
-            self.prompt_entry.editingFinished.connect(save_command)
+        self.prompt_entry.editingFinished.connect(save_command)
 
     def _set_enabled(self):
         enabled = self.element.enabled

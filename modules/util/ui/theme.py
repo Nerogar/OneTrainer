@@ -42,7 +42,8 @@ _STYLESHEET = """
     QLineEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled, QTextEdit:disabled, QPlainTextEdit:disabled {{
         background-color: {input_disabled_bg}; color: {input_disabled_fg};
     }}
-    QPushButton[class~="destructive-action"], QPushButton[class~="confirm-action"] {{ border: 1px solid transparent; border-radius: 2px; }}
+    /* Styling a QPushButton via QSS replaces the native style's box model, which drops the default padding and shrinks the button; restore it so these buttons keep the size of unstyled ones */
+    QPushButton[class~="destructive-action"], QPushButton[class~="confirm-action"] {{ border: 1px solid transparent; border-radius: 2px; padding: 3px 6px; }}
     QPushButton[class~="destructive-action"] {{ background-color: #FFECEC; color: #5A0D0D; border-color: #620303; }}
     QPushButton[class~="confirm-action"] {{ background-color: #D7F5EA; color: #0A4933; border-color: #045F3F; }}
     QPushButton[class~="destructive-action"]:enabled:hover {{ background-color: #FFD6D6; border-color: #520202; }}
@@ -50,9 +51,6 @@ _STYLESHEET = """
     QPushButton[class~="confirm-action"]:enabled:hover {{ background-color: #BBEBD9; border-color: #034D33; }}
     QPushButton[class~="confirm-action"]:enabled:pressed {{ background-color: #9CDFC6; color: #063826; border-color: #023B27; }}
     QPushButton[class~="destructive-action"]:focus, QPushButton[class~="confirm-action"]:focus {{ border-style: dotted; }}
-    QPushButton[compactButton="true"] {{ padding: 3px 8px; }}
-    QPushButton#trainingButton, QPushButton#tensorboardButton {{ font-size: 10pt; }}
-    QPushButton#trainingButton {{ padding: 3px 10px; font-weight: 550; }}
     QPushButton[listAction="remove"], QPushButton[listAction="clone"] {{ padding: 0; font-size: 18px; }}
     QPushButton[listAction="clone"] {{ font-weight: bold; }}
     QCheckBox::indicator {{ width: 16px; height: 16px; }}
@@ -70,8 +68,6 @@ _STYLESHEET = """
     QFrame[formInset="true"] QLineEdit:enabled:hover {{ background-color: {hover_fill}; border-bottom-color: {text}; }}
     QFrame[formInset="true"] QLineEdit:enabled:focus {{ border-bottom: 2px solid palette(highlight); padding-bottom: 6px; }}
     QFrame[formInset="true"] QLineEdit:disabled {{ background-color: {disabled_fill}; color: {disabled_text}; border-bottom-color: {disabled_text}; }}
-    QPlainTextEdit[textPreview="true"]:enabled {{ background-color: {surface}; border: 1px solid {border}; }}
-    QPlainTextEdit[textPreview="true"]:enabled:hover {{ border-color: palette(highlight); }}
     {extra}
 """
 

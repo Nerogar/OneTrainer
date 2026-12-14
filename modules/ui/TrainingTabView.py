@@ -16,10 +16,10 @@ from modules.util.enum.LossWeight import LossWeight
 from modules.util.enum.Optimizer import Optimizer
 from modules.util.enum.TimestepDistribution import TimestepDistribution
 from modules.util.ui import pyside6_components
-from modules.util.ui.pyside6_util import QtABCMeta, fit_form
+from modules.util.ui.pyside6_util import QtABCMeta
 from modules.util.ui.validation_helpers import check_range, validate_resolution
 
-from PySide6.QtWidgets import QScrollArea, QWidget
+from PySide6.QtWidgets import QScrollArea, QSizePolicy, QWidget
 
 
 class BaseTrainingTabView(ABC):
@@ -303,11 +303,12 @@ class BaseTrainingTabView(ABC):
 
     def __create_base_frame(self, master, row, controller, ui_state):
         frame = self.components.section_frame(master, row)
+        self.components.header_label(frame, 0, 0, "Base Settings")
 
         # optimizer
-        self.components.label(frame, 0, 0, "Optimizer",
+        self.components.label(frame, 1, 0, "Optimizer",
                               tooltip="The type of optimizer")
-        self.components.options_adv(frame, 0, 1, [str(x) for x in Optimizer.available()], ui_state, "optimizer.optimizer",
+        self.components.options_adv(frame, 1, 1, [str(x) for x in Optimizer.available()], ui_state, "optimizer.optimizer",
                                     command=self.restore_optimizer_config,
                                     adv_command=self.open_optimizer_params, fit_to_selection=True)
 
@@ -316,9 +317,9 @@ class BaseTrainingTabView(ABC):
         if hasattr(self, "lr_scheduler_comp"):
             delattr(self, "lr_scheduler_comp")
             delattr(self, "lr_scheduler_adv_comp")
-        self.components.label(frame, 1, 0, "LR Scheduler",
+        self.components.label(frame, 2, 0, "LR Scheduler",
                               tooltip="Learning rate scheduler that automatically changes the learning rate during training")
-        _, d = self.components.options_adv(frame, 1, 1, [str(x) for x in list(LearningRateScheduler)], ui_state,
+        _, d = self.components.options_adv(frame, 2, 1, [str(x) for x in list(LearningRateScheduler)], ui_state,
                                            "learning_rate_scheduler",
                                            command=self.restore_scheduler,
                                            adv_command=self.open_scheduler_params, fit_to_selection=True)
@@ -328,56 +329,57 @@ class BaseTrainingTabView(ABC):
         self.restore_scheduler(ui_state.get_var("learning_rate_scheduler").get())
 
         # learning rate
-        self.components.label(frame, 2, 0, "Learning Rate (LR)",
+        self.components.label(frame, 3, 0, "Learning Rate (LR)",
                               tooltip="The base learning rate")
-        self.components.entry(frame, 2, 1, ui_state, "learning_rate", max_width=7, required=True)
+        self.components.entry(frame, 3, 1, ui_state, "learning_rate", max_width=7, required=True)
 
         # learning rate warmup steps
-        self.components.label(frame, 3, 0, "LR Warmup Steps",
+        self.components.label(frame, 4, 0, "LR Warmup Steps",
                               tooltip="The number of steps it takes to gradually increase the learning rate from 0 to the specified learning rate. Values >1 are interpeted as a fixed number of steps, values <=1 are intepreted as a percentage of the total training steps (ex. 0.2 = 20% of the total step count)")
-        self.components.entry(frame, 3, 1, ui_state, "learning_rate_warmup_steps", max_width=7)
+        self.components.entry(frame, 4, 1, ui_state, "learning_rate_warmup_steps", max_width=7)
 
         # learning rate min factor
-        self.components.label(frame, 4, 0, "LR Min Factor",
+        self.components.label(frame, 5, 0, "LR Min Factor",
                               tooltip="Unit = float. Method = percentage. For a factor of 0.1, the final LR will be 10% of the initial LR. If the initial LR is 1e-4, the final LR will be 1e-5.")
-        self.components.entry(frame, 4, 1, ui_state, "learning_rate_min_factor", max_width=7,
+        self.components.entry(frame, 5, 1, ui_state, "learning_rate_min_factor", max_width=7,
                               extra_validate=check_range(lower=0, upper=0.99, message="Learning rate min factor must be between 0 and 0.99"))
 
         # learning rate cycles
-        self.components.label(frame, 5, 0, "LR Cycles",
+        self.components.label(frame, 6, 0, "LR Cycles",
                               tooltip="The number of learning rate cycles. This is only applicable if the learning rate scheduler supports cycles")
-        self.components.entry(frame, 5, 1, ui_state, "learning_rate_cycles", max_width=7)
+        self.components.entry(frame, 6, 1, ui_state, "learning_rate_cycles", max_width=7)
 
         # epochs
-        self.components.label(frame, 6, 0, "Epochs",
+        self.components.label(frame, 7, 0, "Epochs",
                               tooltip="The number of epochs for a full training run")
-        self.components.entry(frame, 6, 1, ui_state, "epochs", max_width=7, required=True)
+        self.components.entry(frame, 7, 1, ui_state, "epochs", max_width=7, required=True)
 
         # batch size
-        self.components.label(frame, 7, 0, "Local Batch Size",
+        self.components.label(frame, 8, 0, "Local Batch Size",
                               tooltip="The batch size of one training step. If you use multiple GPUs, this is the batch size of each GPU (local batch size).")
-        self.components.entry(frame, 7, 1, ui_state, "batch_size", max_width=7, required=True)
+        self.components.entry(frame, 8, 1, ui_state, "batch_size", max_width=7, required=True)
 
         # accumulation steps
-        self.components.label(frame, 8, 0, "Accumulation Steps",
+        self.components.label(frame, 9, 0, "Accumulation Steps",
                               tooltip="Number of accumulation steps. Increase this number to trade batch size for training speed")
-        self.components.entry(frame, 8, 1, ui_state, "gradient_accumulation_steps", max_width=7, required=True)
+        self.components.entry(frame, 9, 1, ui_state, "gradient_accumulation_steps", max_width=7, required=True)
 
         # Learning Rate Scaler
-        self.components.label(frame, 9, 0, "LR Scaler",
+        self.components.label(frame, 10, 0, "LR Scaler",
                               tooltip="Selects the type of learning rate scaling to use during training. Functionally equated as: LR * SQRT(selection)")
-        self.components.options(frame, 9, 1, [str(x) for x in list(LearningRateScaler)], ui_state,
+        self.components.options(frame, 10, 1, [str(x) for x in list(LearningRateScaler)], ui_state,
                                 "learning_rate_scaler", fit_to_selection=True)
 
         # clip grad norm
-        self.components.label(frame, 10, 0, "Clip Grad Norm",
+        self.components.label(frame, 11, 0, "Clip Grad Norm",
                               tooltip="Clips the gradient norm. Leave empty to disable gradient clipping.")
-        self.components.entry(frame, 10, 1, ui_state, "clip_grad_norm", max_width=7)
+        self.components.entry(frame, 11, 1, ui_state, "clip_grad_norm", max_width=7)
 
     def __create_base2_frame(self, master, row, controller, ui_state, video_training_enabled: bool = False,
                               supports_circular_padding: bool = False):
         frame = self.components.section_frame(master, row)
-        row = 0
+        self.components.header_label(frame, 0, 0, "Training Settings")
+        row = 1
 
         # attention mechanism
         self.components.label(frame, row, 0, "Attention",
@@ -487,16 +489,13 @@ class BaseTrainingTabView(ABC):
     def __create_text_encoder_frame(self, master, row, ui_state, supports_clip_skip=True, supports_training=True,
                                     supports_sequence_length=False, supports_dropout=True, supports_layer_offloading=True):
         frame = self.components.section_frame(master, row)
-        row = 0
+        self.components.header_label(frame, 0, 0, "Text Encoder")
+        row = 1
 
         if supports_training:
             self.components.label(frame, row, 0, "Train Text Encoder",
                                   tooltip="Enables training the text encoder model")
             self.components.switch(frame, row, 1, ui_state, "text_encoder.train")
-            row += 1
-        else:
-            # no Train switch to act as the frame's header, so add an explicit one
-            self.components.header_label(frame, row, 0, "Text Encoder")
             row += 1
 
         row = self.__create_offloading_widgets(frame, row, ui_state, "text_encoder", supports_checkpointing=supports_training,
@@ -549,7 +548,8 @@ class BaseTrainingTabView(ABC):
             supports_layer_offloading: bool = True,
     ):
         frame = self.components.section_frame(master, row)
-        row = 0
+        self.components.header_label(frame, 0, 0, f"Text Encoder {i}")
+        row = 1
 
         suffix = f"_{i}" if i > 1 else ""
 
@@ -610,25 +610,33 @@ class BaseTrainingTabView(ABC):
 
     def __create_embedding_frame(self, master, row, ui_state):
         frame = self.components.section_frame(master, row)
+        self.components.header_label(frame, 0, 0, "Embeddings")
 
         # embedding learning rate
-        self.components.label(frame, 0, 0, "Embeddings Learning Rate",
+        self.components.label(frame, 1, 0, "Embeddings Learning Rate",
                               tooltip="The learning rate of embeddings. Overrides the base learning rate")
-        self.components.entry(frame, 0, 1, ui_state, "embedding_learning_rate")
+        self.components.entry(frame, 1, 1, ui_state, "embedding_learning_rate")
 
         # preserve embedding norm
-        self.components.label(frame, 1, 0, "Preserve Embedding Norm",
+        self.components.label(frame, 2, 0, "Preserve Embedding Norm",
                               tooltip="Rescales each trained embedding to the median embedding norm")
-        self.components.switch(frame, 1, 1, ui_state, "preserve_embedding_norm")
+        self.components.switch(frame, 2, 1, ui_state, "preserve_embedding_norm")
 
     def __create_unet_frame(self, master, row, ui_state):
         frame = self.components.section_frame(master, row)
-        row = 0
+        self.components.header_label(frame, 0, 0, "UNet")
+        row = 1
 
         # train unet
         self.components.label(frame, row, 0, "Train UNet",
                               tooltip="Enables training the UNet model")
         self.components.switch(frame, row, 1, ui_state, "unet.train")
+        row += 1
+
+        # compile blocks
+        self.components.label(frame, row, 0, "Compile blocks",
+                              tooltip="Uses torch.compile and Triton to significantly speed up training. Disable in case of compatibility issues.")
+        self.components.switch(frame, row, 1, ui_state, "compile")
         row += 1
 
         row = self.__create_offloading_widgets(frame, row, ui_state, "unet", supports_layer_offloading=False)
@@ -655,7 +663,8 @@ class BaseTrainingTabView(ABC):
 
     def __create_prior_frame(self, master, row, ui_state):
         frame = self.components.section_frame(master, row)
-        row = 0
+        self.components.header_label(frame, 0, 0, "Prior")
+        row = 1
 
         # train prior
         self.components.label(frame, row, 0, "Train Prior",
@@ -681,12 +690,19 @@ class BaseTrainingTabView(ABC):
     def __create_transformer_frame(self, master, row, ui_state, supports_guidance_scale: bool = False,
                                    supports_force_attention_mask: bool = True):
         frame = self.components.section_frame(master, row)
-        row = 0
+        self.components.header_label(frame, 0, 0, "Transformer")
+        row = 1
 
         # train transformer
         self.components.label(frame, row, 0, "Train Transformer",
                               tooltip="Enables training the Transformer model")
         self.components.switch(frame, row, 1, ui_state, "transformer.train")
+        row += 1
+
+        # compile blocks
+        self.components.label(frame, row, 0, "Compile blocks",
+                              tooltip="Uses torch.compile and Triton to significantly speed up training. Disable in case of compatibility issues.")
+        self.components.switch(frame, row, 1, ui_state, "compile")
         row += 1
 
         row = self.__create_offloading_widgets(frame, row, ui_state, "transformer", supports_activation_offloading=True)
@@ -720,7 +736,8 @@ class BaseTrainingTabView(ABC):
 
     def __create_unconditional_transformer_frame(self, master, row, ui_state):
         frame = self.components.section_frame(master, row)
-        row = 0
+        self.components.header_label(frame, 0, 0, "Unconditional Transformer")
+        row = 1
 
         # include unconditional transformer
         self.components.label(frame, row, 0, "Include Unconditional Transformer",
@@ -736,144 +753,147 @@ class BaseTrainingTabView(ABC):
                               supports_generalized_offset_noise: bool = False,
                               supports_dynamic_timestep_shifting: bool = False):
         frame = self.components.section_frame(master, row)
+        self.components.header_label(frame, 0, 0, "Noise")
 
         # offset noise weight
-        self.components.label(frame, 0, 0, "Offset Noise Weight",
+        self.components.label(frame, 1, 0, "Offset Noise Weight",
                               tooltip="The weight of offset noise added to each training step")
-        self.components.entry(frame, 0, 1, ui_state, "offset_noise_weight", max_width=7)
+        self.components.entry(frame, 1, 1, ui_state, "offset_noise_weight", max_width=7)
 
         if supports_generalized_offset_noise:
             # generalized offset noise weight
-            self.components.label(frame, 1, 0, "Generalized Offset Noise",
+            self.components.label(frame, 2, 0, "Generalized Offset Noise",
                                   tooltip="Per-timestep 'brightness knob' instead of a fixed offset - steadier training, better starts, and improved very dark/bright images. Compatible with V-pred and Eps-pred. Start with 0.02 and adjust as needed.",
                                   wraplength=130)
-            self.components.switch(frame, 1, 1, ui_state, "generalized_offset_noise")
+            self.components.switch(frame, 2, 1, ui_state, "generalized_offset_noise")
 
         # perturbation noise weight
-        self.components.label(frame, 2, 0, "Perturbation Noise Weight",
+        self.components.label(frame, 3, 0, "Perturbation Noise Weight",
                               tooltip="The weight of perturbation noise added to each training step")
-        self.components.entry(frame, 2, 1, ui_state, "perturbation_noise_weight", max_width=7)
+        self.components.entry(frame, 3, 1, ui_state, "perturbation_noise_weight", max_width=7)
 
         # timestep distribution
-        self.components.label(frame, 3, 0, "Timestep Distribution",
+        self.components.label(frame, 4, 0, "Timestep Distribution",
                               tooltip="Selects the function to sample timesteps during training",
                               wide_tooltip=True)
-        self.components.options_adv(frame, 3, 1, [str(x) for x in list(TimestepDistribution)], ui_state,
+        self.components.options_adv(frame, 4, 1, [str(x) for x in list(TimestepDistribution)], ui_state,
                                     "timestep_distribution",
                                     adv_command=self.open_timestep_distribution)
 
         # min noising strength
-        self.components.label(frame, 4, 0, "Min Noising Strength",
+        self.components.label(frame, 5, 0, "Min Noising Strength",
                               tooltip="Specifies the minimum noising strength used during training. This can help to improve composition, but prevents finer details from being trained")
-        self.components.entry(frame, 4, 1, ui_state, "min_noising_strength", max_width=7, required=True)
+        self.components.entry(frame, 5, 1, ui_state, "min_noising_strength", max_width=7, required=True)
 
         # max noising strength
-        self.components.label(frame, 5, 0, "Max Noising Strength",
+        self.components.label(frame, 6, 0, "Max Noising Strength",
                               tooltip="Specifies the maximum noising strength used during training. This can be useful to reduce overfitting, but also reduces the impact of training samples on the overall image composition")
-        self.components.entry(frame, 5, 1, ui_state, "max_noising_strength", max_width=7, required=True)
+        self.components.entry(frame, 6, 1, ui_state, "max_noising_strength", max_width=7, required=True)
 
         # noising weight
-        self.components.label(frame, 6, 0, "Noising Weight",
+        self.components.label(frame, 7, 0, "Noising Weight",
                               tooltip="Controls the weight parameter of the timestep distribution function. Use the preview to see more details.")
-        self.components.entry(frame, 6, 1, ui_state, "noising_weight", max_width=7, required=True)
+        self.components.entry(frame, 7, 1, ui_state, "noising_weight", max_width=7, required=True)
 
         # noising bias
-        self.components.label(frame, 7, 0, "Noising Bias",
+        self.components.label(frame, 8, 0, "Noising Bias",
                               tooltip="Controls the bias parameter of the timestep distribution function. Use the preview to see more details.")
-        self.components.entry(frame, 7, 1, ui_state, "noising_bias", max_width=7, required=True)
+        self.components.entry(frame, 8, 1, ui_state, "noising_bias", max_width=7, required=True)
 
         # timestep shift
-        self.components.label(frame, 8, 0, "Timestep Shift",
+        self.components.label(frame, 9, 0, "Timestep Shift",
                               tooltip="Shift the timestep distribution. Use the preview to see more details.")
-        self.components.entry(frame, 8, 1, ui_state, "timestep_shift", max_width=7, required=True)
+        self.components.entry(frame, 9, 1, ui_state, "timestep_shift", max_width=7, required=True)
 
         if supports_dynamic_timestep_shifting:
             # dynamic timestep shifting
-            self.components.label(frame, 9, 0, "Dynamic Timestep Shifting",
+            self.components.label(frame, 10, 0, "Dynamic Timestep Shifting",
                                   tooltip="Dynamically shift the timestep distribution based on resolution. If enabled, the shifting parameters are taken from the model's scheduler configuration and Timestep Shift is ignored. For Ideogram, the shifting instead follows the model's own resolution-aware sampling schedule. Note: For Z-Image, the dynamic shifting parameters are likely wrong and unknown. Use with care or set your own, fixed shift.", wide_tooltip=True)
-            self.components.switch(frame, 9, 1, ui_state, "dynamic_timestep_shifting")
+            self.components.switch(frame, 10, 1, ui_state, "dynamic_timestep_shifting")
 
     def __create_masked_frame(self, master, row, ui_state):
         frame = self.components.section_frame(master, row)
+        self.components.header_label(frame, 0, 0, "Masked Training")
 
         # Masked Training
-        self.components.label(frame, 0, 0, "Masked Training",
+        self.components.label(frame, 1, 0, "Masked Training",
                               tooltip="Masks the training samples to let the model focus on certain parts of the image. When enabled, one mask image is loaded for each training sample.")
-        self.components.switch(frame, 0, 1, ui_state, "masked_training")
+        self.components.switch(frame, 1, 1, ui_state, "masked_training")
 
         # unmasked probability
-        self.components.label(frame, 1, 0, "Unmasked Probability",
+        self.components.label(frame, 2, 0, "Unmasked Probability",
                               tooltip="When masked training is enabled, specifies the number of training steps done on unmasked samples")
-        self.components.entry(frame, 1, 1, ui_state, "unmasked_probability", max_width=7,
+        self.components.entry(frame, 2, 1, ui_state, "unmasked_probability", max_width=7,
                               extra_validate=check_range(lower=0, upper=1, message="Unmasked probability must be between 0 and 1"))
 
         # unmasked weight
-        self.components.label(frame, 2, 0, "Unmasked Weight",
+        self.components.label(frame, 3, 0, "Unmasked Weight",
                               tooltip="When masked training is enabled, specifies the loss weight of areas outside the masked region")
-        self.components.entry(frame, 2, 1, ui_state, "unmasked_weight", max_width=7,
+        self.components.entry(frame, 3, 1, ui_state, "unmasked_weight", max_width=7,
                               extra_validate=check_range(lower=0, upper=1, message="Unmasked weight must be between 0 and 1"))
 
         # normalize masked area loss
-        self.components.label(frame, 3, 0, "Normalize Masked Area Loss",
+        self.components.label(frame, 4, 0, "Normalize Masked Area Loss",
                               tooltip="When masked training is enabled, normalizes the loss for each sample based on the sizes of the masked region")
-        self.components.switch(frame, 3, 1, ui_state, "normalize_masked_area_loss")
+        self.components.switch(frame, 4, 1, ui_state, "normalize_masked_area_loss")
 
         # masked prior preservation
-        self.components.label(frame, 4, 0, "Masked Prior Preservation Weight",
+        self.components.label(frame, 5, 0, "Masked Prior Preservation Weight",
                               tooltip="Preserves regions outside the mask using the original untrained model output as a target. Only available for LoRA training. If enabled, use a low unmasked weight.")
-        self.components.entry(frame, 4, 1, ui_state, "masked_prior_preservation_weight", max_width=7,
+        self.components.entry(frame, 5, 1, ui_state, "masked_prior_preservation_weight", max_width=7,
                               extra_validate=check_range(lower=0, upper=1, message="Masked prior preservation weight must be between 0 and 1"))
 
         # use custom conditioning image
-        self.components.label(frame, 5, 0, "Custom Conditioning Image",
+        self.components.label(frame, 6, 0, "Custom Conditioning Image",
                               tooltip="When custom conditioning image is enabled, will use png postfix with -condlabel instead of automatically generated.It's suitable for special scenarios, such as object removal, allowing the model to learn a certain behavior concept")
-        self.components.switch(frame, 5, 1, ui_state, "custom_conditioning_image")
+        self.components.switch(frame, 6, 1, ui_state, "custom_conditioning_image")
 
     def __create_loss_frame(self, master, row, controller, ui_state,
                             supports_vb_loss: bool = False):
         frame = self.components.section_frame(master, row)
+        self.components.header_label(frame, 0, 0, "Loss")
 
         # MSE Strength
-        self.components.label(frame, 0, 0, "MSE Strength",
+        self.components.label(frame, 1, 0, "MSE Strength",
                               tooltip="Mean Squared Error strength for custom loss settings. Strengths should generally sum to 1.")
-        self.components.entry(frame, 0, 1, ui_state, "mse_strength", max_width=7, required=True)
+        self.components.entry(frame, 1, 1, ui_state, "mse_strength", max_width=7, required=True)
 
         # MAE Strength
-        self.components.label(frame, 1, 0, "MAE Strength",
+        self.components.label(frame, 2, 0, "MAE Strength",
                               tooltip="Mean Absolute Error strength for custom loss settings. Strengths should generally sum to 1.")
-        self.components.entry(frame, 1, 1, ui_state, "mae_strength", max_width=7, required=True)
+        self.components.entry(frame, 2, 1, ui_state, "mae_strength", max_width=7, required=True)
 
         # log-cosh Strength
-        self.components.label(frame, 2, 0, "log-cosh Strength",
+        self.components.label(frame, 3, 0, "log-cosh Strength",
                               tooltip="Log - Hyperbolic cosine Error strength for custom loss settings. Strengths should generally sum to 1.")
-        self.components.entry(frame, 2, 1, ui_state, "log_cosh_strength", max_width=7, required=True)
+        self.components.entry(frame, 3, 1, ui_state, "log_cosh_strength", max_width=7, required=True)
 
         # Huber Strength
-        self.components.label(frame, 3, 0, "Huber Strength",
+        self.components.label(frame, 4, 0, "Huber Strength",
                               tooltip="Huber loss strength for custom loss settings. Less sensitive to outliers than MSE. Strengths should generally sum to 1.")
-        self.components.entry(frame, 3, 1, ui_state, "huber_strength", max_width=7, required=True)
+        self.components.entry(frame, 4, 1, ui_state, "huber_strength", max_width=7, required=True)
 
         # Huber Delta
-        self.components.label(frame, 4, 0, "Huber Delta",
+        self.components.label(frame, 5, 0, "Huber Delta",
                               tooltip="Delta parameter for huber loss")
-        self.components.entry(frame, 4, 1, ui_state, "huber_delta", max_width=7, required=True)
+        self.components.entry(frame, 5, 1, ui_state, "huber_delta", max_width=7, required=True)
 
         if supports_vb_loss:
             # VB Strength
-            self.components.label(frame, 5, 0, "VB Strength",
+            self.components.label(frame, 6, 0, "VB Strength",
                                   tooltip="Variational lower-bound strength for custom loss settings. Should be set to 1 for variational diffusion models")
-            self.components.entry(frame, 5, 1, ui_state, "vb_loss_strength", max_width=7, required=True)
+            self.components.entry(frame, 6, 1, ui_state, "vb_loss_strength", max_width=7, required=True)
 
         # Loss Weight function
-        self.components.label(frame, 6, 0, "Loss Weight Function",
+        self.components.label(frame, 7, 0, "Loss Weight Function",
                               tooltip="Choice of loss weight function. Can help the model learn details more accurately.")
-        self.components.options(frame, 6, 1, [str(x) for x in list(LossWeight)
+        self.components.options(frame, 7, 1, [str(x) for x in list(LossWeight)
                                               if x.supports_flow_matching() == controller.is_flow_matching()
                                               or x == LossWeight.CONSTANT
                                               ],
                                 ui_state, "loss_weight_fn")
 
-        row = 7
+        row = 8
 
         # Loss weight strength
         if not controller.is_flow_matching():
@@ -933,20 +953,27 @@ class TrainingTabView(BaseTrainingTabView, QWidget, metaclass=QtABCMeta):
         lo.setColumnStretch(1, 1)
         lo.setColumnStretch(2, 1)
 
+        # Ignored size policies keep the columns from forcing the scroll area
+        # wider than the viewport, so tabs fit the default window width.
         column_0 = QWidget(frame)
+        column_0.setMinimumWidth(0)
+        column_0.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         pyside6_components._layout(frame).addWidget(column_0, 0, 0)
         pyside6_components._layout(column_0).setColumnStretch(0, 1)
 
         column_1 = QWidget(frame)
+        column_1.setMinimumWidth(0)
+        column_1.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         pyside6_components._layout(frame).addWidget(column_1, 0, 1)
         pyside6_components._layout(column_1).setColumnStretch(0, 1)
 
         column_2 = QWidget(frame)
+        column_2.setMinimumWidth(0)
+        column_2.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         pyside6_components._layout(frame).addWidget(column_2, 0, 2)
         pyside6_components._layout(column_2).setColumnStretch(0, 1)
 
         self.build(column_0, column_1, column_2, self.controller, self.ui_state)
-        fit_form(frame)
 
         for col_widget in (column_0, column_1, column_2):
             lo = pyside6_components._layout(col_widget)
