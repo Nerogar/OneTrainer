@@ -43,6 +43,9 @@ class ConceptWindowController:
         self.cancel_scan_flag = threading.Event()
         self.scan_thread = None
 
+    def is_video_model(self) -> bool:
+        return self.train_config.model_type.is_video_model()
+
     @staticmethod
     def get_concept_path(path: str) -> str | None:
         if os.path.isdir(path):
@@ -268,16 +271,16 @@ class ConceptWindowController:
         self.scan_thread.start()
 
     def auto_update_concept_stats(self, view):
-        try:
-            view._update_concept_stats(self)      #load stats from config if available, else raises KeyError
-            if self.concept.concept_stats["file_size"] == 0:  #force rescan if empty
-                raise KeyError
-        except KeyError:
-            concept_path = self.get_concept_path(self.concept.path)
-            if concept_path:
-                self.get_concept_stats(view, False, 2)    #force rescan if config is empty, timeout of 2 sec
-                if self.concept.concept_stats["processing_time"] < 0.1:
-                    self.get_concept_stats(view, True, 2)    #do advanced scan automatically if basic took <0.1s
+        stats = self.concept.concept_stats
+        if concept_stats.init_concept_stats(False).keys() <= stats.keys() and stats["file_size"] > 0:
+            view.components.call_after(view.concept_stats_tab, 0, lambda: view._update_concept_stats(self))
+            return
+
+        concept_path = self.get_concept_path(self.concept.path)
+        if concept_path:
+            self.get_concept_stats(view, False, 2)    #force rescan if config is empty, timeout of 2 sec
+            if self.concept.concept_stats["processing_time"] < 0.1:
+                self.get_concept_stats(view, True, 2)    #do advanced scan automatically if basic took <0.1s
 
 
 class InputPipelineModule(
