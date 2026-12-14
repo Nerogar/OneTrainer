@@ -25,3 +25,12 @@ class ImageFormat(Enum):
                 return "JPEG"
             case _:
                 return ""
+
+    def supports_alpha(self) -> bool:
+        match self:
+            case ImageFormat.PNG:
+                return True
+            case ImageFormat.JPG:
+                return False
+            case _:
+                return False

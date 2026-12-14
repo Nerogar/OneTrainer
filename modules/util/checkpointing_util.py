@@ -481,6 +481,15 @@ def enable_checkpointing_for_qwen25vl_encoder_layers(
         (Qwen2_5_VLDecoderLayer, []),  # TODO No activation offloading for other encoders, see above. But clip skip is not implemented for QwenVL. Then do activation offloading?
     ])
 
+def enable_checkpointing_for_qwen3vl_encoder_layers(
+        model: nn.Module,
+        config: TrainConfig,
+        part: TrainModelPartConfig,
+) -> LayerOffloadConductor | None:
+    return enable_checkpointing(model, config, part, False, [
+        (Qwen3VLTextDecoderLayer, []),  # TODO No activation offloading for other encoders, see above. But clip skip is not implemented for QwenVL. Then do activation offloading?
+    ])
+
 def enable_checkpointing_for_qwen3_encoder_layers(
         model: nn.Module,
         config: TrainConfig,
@@ -532,6 +541,15 @@ def enable_checkpointing_for_chroma_transformer(
 
 
 def enable_checkpointing_for_qwen_transformer(
+        model: nn.Module,
+        config: TrainConfig,
+        part: TrainModelPartConfig,
+) -> LayerOffloadConductor | None:
+    return enable_checkpointing(model, config, part, config.compile, [
+        (model.transformer_blocks, ["hidden_states", "encoder_hidden_states"]),
+    ])
+
+def enable_checkpointing_for_qwen21_transformer(
         model: nn.Module,
         config: TrainConfig,
         part: TrainModelPartConfig,
