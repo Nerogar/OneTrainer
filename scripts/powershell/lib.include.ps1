@@ -85,26 +85,14 @@ function Invoke-Run {
 #region Platform Detection
 
 function Test-IntelGpu {
-    $gpus = @(Get-CimInstance -ClassName Win32_VideoController -ErrorAction SilentlyContinue)
-    if (-not $gpus) {
-        return $false
-    }
+    # Require a working Intel Arc or Data Center GPU (excludes legacy Intel HD/UHD/Iris iGPUs).
+    $hasIntel = Get-CimInstance -ClassName Win32_VideoController -ErrorAction SilentlyContinue |
+        Where-Object {
+            $_.PNPDeviceID -match 'VEN_8086\b' -and
+            $_.ConfigManagerErrorCode -eq 0 -and
+            $_.Name -match '\b(Arc|Data Center GPU)\b'
+        }
 
-    # Reject if any NVIDIA (10DE) or AMD (1002) GPU is present (unless disabled in Device Manager: code 22).
-    $hasNvidiaOrAmd = $gpus | Where-Object {
-        $_.PNPDeviceID -match 'VEN_(10DE|1002)\b' -and
-        $_.ConfigManagerErrorCode -ne 22
-    }
-    if ($hasNvidiaOrAmd) {
-        return $false
-    }
-
-    # Exclude legacy Intel HD/UHD/Iris
-    $hasIntel = $gpus | Where-Object {
-        $_.PNPDeviceID -match 'VEN_8086\b' -and
-        $_.ConfigManagerErrorCode -eq 0 -and
-        $_.Name -match '\b(Arc|Data Center GPU)\b'
-    }
     return [bool]$hasIntel
 }
 
