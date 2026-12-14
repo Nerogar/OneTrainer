@@ -336,16 +336,47 @@ function get_cuda_requirements_path {
 }
 
 function has_intel_gpu {
-    local vendor
+    local dev pci_class vendor device node
+    local found_intel=1
 
-    for vendor in /sys/class/drm/renderD*/device/vendor; do
-        if [[ -r "$vendor" ]] &&
-           [[ "$(cat "$vendor")" == "0x8086" ]]; then
-            return 0
+    # Reject if: NVIDIA (0x10de) or AMD (0x1002) PCI display controller (class 0x03*) even if driver not loaded
+    for dev in /sys/bus/pci/devices/*; do
+        if [[ -r "$dev/class" && -r "$dev/vendor" ]] &&
+           read -r pci_class < "$dev/class" &&
+           [[ "$pci_class" == 0x03* ]] &&
+           read -r vendor < "$dev/vendor"; then
+            case "$vendor" in
+                0x10de|0x1002) return 1 ;;
+            esac
         fi
     done
 
-    return 1
+    # Require a active XPU Intel (0x8086) DRM render node exposed in /dev/dri,
+    # excluding legacy and reject if any render node is NVIDIA or AMD.
+    for node in /sys/class/drm/renderD*; do
+        if [[ -c "/dev/dri/${node##*/}" && -r "$node/device/vendor" ]] &&
+           read -r vendor < "$node/device/vendor"; then
+            case "$vendor" in
+                0x10de|0x1002) return 1 ;;
+                0x8086)
+                    # ModernIntel GPUs bind to the xe driver; for i915-era GPUs,
+                    # match Arc Alchemist/Flex (0x569*-0x56c*), Data Center Max (0x0bd*),
+                    # Core Ultra Meteor/Arrow Lake (0x7d*), Lunar Lake (0x64a*/0x64b*), and Battlemage (0xe2*).
+                    if [[ "$node/device/driver" -ef /sys/bus/pci/drivers/xe ]]; then
+                        found_intel=0
+                    elif [[ -r "$node/device/device" ]] && read -r device < "$node/device/device"; then
+                        case "$device" in
+                            0x569*|0x56a*|0x56b*|0x56c*|0x0bd*|0x7d*|0x64a*|0x64b*|0xe2*)
+                                found_intel=0
+                                ;;
+                        esac
+                    fi
+                    ;;
+            esac
+        fi
+    done
+
+    return "$found_intel"
 }
 
 # Determines which requirements.txt file we need to install.
