@@ -150,6 +150,8 @@ class ModelSetupNoiseMixin(metaclass=ABCMeta):
         If relative_to_magnitude=False:
             Uses the raw paper formula: delta ~ U(-gamma/sqrt(d), gamma/sqrt(d))
         """
+        gamma = gamma / 100.0
+
         def _perturb_cep(tensor: Tensor) -> Tensor:
             # d denotes the dimension of c_theta(y)
             d = tensor.shape[-1]

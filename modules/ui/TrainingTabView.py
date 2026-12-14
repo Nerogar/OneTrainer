@@ -806,9 +806,9 @@ class BaseTrainingTabView(ABC):
 
         # CEP gamma
         self.components.label(frame, row, 0, "CEP Gamma",
-                              tooltip="Conditional Embedding Perturbation. Inject a slight noise into the TEs outputs to enhance the quality, diversity, and fidelity of the generated images. Gamma controls perturbation noise magnitude, recommended value: 0.02 (2% noise).")
+                              tooltip="Conditional Embedding Perturbation. Inject a slight noise into the TEs outputs to enhance the quality, diversity, and fidelity of the generated images. Gamma controls perturbation noise magnitude, recommended value: 2. Range of 0-15")
         self.components.entry(frame, row, 1, ui_state, "cep_gamma", max_width=7, required=True,
-                              extra_validate=check_range(lower=0, message="CEP Gamma must be at least 0"))
+                              extra_validate=check_range(lower=0, upper=15, message="CEP Gamma must be between 0 and 15"))
         row += 1
 
     def __create_masked_frame(self, master, row, ui_state):
