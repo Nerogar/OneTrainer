@@ -297,7 +297,7 @@ class BaseHiDreamSetup(
                 config,
             )
 
-            scaled_noisy_latent_image, sigma = self._add_noise_continuous(
+            scaled_noisy_latent_image = self._add_noise_continuous(
                 scaled_latent_image,
                 latent_noise,
                 timestep,
@@ -329,7 +329,7 @@ class BaseHiDreamSetup(
             with model.transformer_autocast_context:
                 predicted_flow = model.transformer(
                     hidden_states=packed_latent_input.to(dtype=model.transformer_train_dtype.torch_dtype()),
-                    timesteps=sigma.flatten() * model.noise_scheduler.config['num_train_timesteps'],
+                    timesteps=timestep,
                     encoder_hidden_states_t5=text_encoder_3_output.to(dtype=model.transformer_train_dtype.torch_dtype()),
                     encoder_hidden_states_llama3=text_encoder_4_output.to(dtype=model.transformer_train_dtype.torch_dtype()),
                     pooled_embeds=pooled_text_encoder_output.to(dtype=model.transformer_train_dtype.torch_dtype()),
@@ -351,7 +351,8 @@ class BaseHiDreamSetup(
 
             if config.debug_mode:
                 with torch.no_grad():
-                    predicted_scaled_latent_image = scaled_noisy_latent_image - predicted_flow * sigma
+                    predicted_scaled_latent_image = self._predicted_scaled_latent_image(
+                        scaled_noisy_latent_image, predicted_flow, timestep)
                     self._save_tokens("7-prompt", batch['tokens_1'], model.tokenizer_1, config, train_progress)
                     self._save_latent("1-noise", latent_noise, config, train_progress)
                     self._save_latent("2-noisy_image", scaled_noisy_latent_image, config, train_progress)

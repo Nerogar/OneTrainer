@@ -168,7 +168,6 @@ class BaseStableDiffusionSetup(
                 scaled_latent_conditioning_image = batch['latent_conditioning_image'] * vae_scaling_factor
 
             timestep = self._get_timestep_discrete(
-                model.noise_scheduler.config['num_train_timesteps'],
                 deterministic,
                 generator,
                 scaled_latent_image.shape[0],

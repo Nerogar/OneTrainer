@@ -107,8 +107,7 @@ class BaseModelSetup(
         timesteps = config.parse_validation_timesteps()
         losses = {}
         for timestep in timesteps:
-            # timesteps are configured as 0-based indices into 1000 discrete timesteps
-            with self.deterministic_timestep((timestep + 1) / 1000):
+            with self.deterministic_timestep(timestep):
                 loss = self.__calculate_validation_loss(model, batch, config, train_progress)
             losses[f"-{timestep}"] = loss
         return losses

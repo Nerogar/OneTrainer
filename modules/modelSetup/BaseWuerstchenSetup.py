@@ -168,7 +168,7 @@ class BaseWuerstchenSetup(
         # copied and modified from https://github.com/dome272/wuerstchen
         s = torch.tensor([0.008], device=timesteps.device, dtype=torch.float32)
         init_alpha_cumprod = torch.cos(s / (1 + s) * torch.pi * 0.5) ** 2
-        alpha_cumprod = torch.cos((timesteps + s) / (1 + s) * torch.pi * 0.5) ** 2 / init_alpha_cumprod
+        alpha_cumprod = torch.cos((timesteps / 1000 + s) / (1 + s) * torch.pi * 0.5) ** 2 / init_alpha_cumprod
         alpha_cumprod = alpha_cumprod.clamp(0.0001, 0.9999)
         alpha_cumprod = alpha_cumprod.view(timesteps.shape[0])
         while alpha_cumprod.dim() < dim:
@@ -206,9 +206,14 @@ class BaseWuerstchenSetup(
             )
 
             if model.model_type.is_wuerstchen_v2():
-                timestep = timestep.mul(1.08).add(0.001).clamp(0.001, 1.0)
+                if not deterministic:
+                    # The original training code scales by 1.08, which trains more often on pure noise.
+                    # It doesn't do that for validation.
+                    # https://github.com/dome272/Wuerstchen/blob/main/train_stage_C.py
+                    timestep = timestep.mul(1.08)
+                timestep = timestep.add(1.0).clamp(1.0, 1000.0)
             elif model.model_type.is_stable_cascade():
-                timestep = timestep.add(0.001).clamp(0.001, 1.0)
+                timestep = timestep.add(1.0).clamp(1.0, 1000.0)
 
             scaled_noisy_latent_image = self._add_noise_continuous(
                 scaled_latent_image,
@@ -254,7 +259,7 @@ class BaseWuerstchenSetup(
             with model.prior_autocast_context:
                 predicted_latent_noise = model.prior_prior(
                     latent_input.to(dtype=model.prior_train_dtype.torch_dtype()),
-                    timestep.to(dtype=model.prior_train_dtype.torch_dtype()),
+                    (timestep / 1000).to(dtype=model.prior_train_dtype.torch_dtype()),
                     **prior_kwargs,
                 )
                 if model.model_type.is_stable_cascade():
