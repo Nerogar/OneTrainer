@@ -32,9 +32,12 @@ settings, you should either clear the cache directory, or choose a new one.
 
 ### Tensorboard
 
-TensorBoard enables easy tracking of the training progress during training. To use it, enable Tensorboard. During the
-training run, click on the TensorBoard button at the bottom to open the web interface. This web interface will display
-loss values and samples.
+TensorBoard enables easy tracking of the training progress during training. On the **general** tab, choose a TensorBoard mode:
+- **Off**: Do not start TensorBoard.
+- **Train Only**: Start TensorBoard during training and stop it when training ends.
+- **Always On**: Keep TensorBoard running continuously without restarting between runs.
+
+You can also configure **Expose Tensorboard** to bind all network interfaces and **Tensorboard Port** (`6006` by default). During a training run (or while Always On is active), click the **Tensorboard** button at the bottom to open the web interface displaying loss values and samples.
 
 ### Input Model Settings
 

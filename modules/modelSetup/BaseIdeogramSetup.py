@@ -95,8 +95,7 @@ class BaseIdeogramSetup(
             latent_noise = self._create_noise(scaled_latent_image, config, generator)
 
             shift = model.calculate_timestep_shift(latent_height, latent_width)
-            timestep = self._get_timestep_discrete(
-                model.noise_scheduler.config['num_train_timesteps'],
+            timestep = self._get_timestep_continuous(
                 deterministic,
                 generator,
                 batch_size,
@@ -104,11 +103,10 @@ class BaseIdeogramSetup(
                 shift=shift if config.dynamic_timestep_shifting else config.timestep_shift,
             )
 
-            scaled_noisy_latent_image, sigma = self._add_noise_discrete(
+            scaled_noisy_latent_image, sigma = self._add_noise_continuous(
                 scaled_latent_image,
                 latent_noise,
                 timestep,
-                model.noise_scheduler.timesteps,
             )
 
             # build the packed [left-pad][text][image] layout (shared helper; identical to the sampler)
@@ -128,7 +126,7 @@ class BaseIdeogramSetup(
             hidden_states = torch.cat([text_z_padding, scaled_noisy_latent_image], dim=1).to(dtype)
 
             # the transformer's timestep is flow-matching time in [0, 1] (0 = noise, 1 = data), not the discrete index;
-            # sigma is the noise fraction from _add_noise_discrete, so model time = 1 - sigma (matches the sampler).
+            # sigma is the noise fraction from _add_noise_continuous, so model time = 1 - sigma (matches the sampler).
             model_time = (1.0 - sigma).reshape(batch_size)
 
             predicted = model.transformer(
@@ -176,8 +174,6 @@ class BaseIdeogramSetup(
             batch=batch,
             data=data,
             config=config,
-            train_device=self.train_device,
-            sigmas=model.noise_scheduler.sigmas,
         ).mean()
 
     def prepare_text_caching(self, model: IdeogramModel, config: TrainConfig):

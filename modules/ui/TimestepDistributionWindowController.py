@@ -40,8 +40,7 @@ class TimestepGenerator(ModelSetupNoiseMixin):
         config.timestep_shift = self.timestep_shift
 
 
-        return self._get_timestep_discrete(
-            num_train_timesteps=1000,
+        return self._get_timestep_continuous(
             deterministic=False,
             generator=generator,
             batch_size=1000000,

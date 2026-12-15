@@ -290,19 +290,17 @@ class BaseHiDreamSetup(
 
             latent_noise = self._create_noise(scaled_latent_image, config, generator)
 
-            timestep = self._get_timestep_discrete(
-                model.noise_scheduler.config['num_train_timesteps'],
+            timestep = self._get_timestep_continuous(
                 deterministic,
                 generator,
                 scaled_latent_image.shape[0],
                 config,
             )
 
-            scaled_noisy_latent_image, sigma = self._add_noise_discrete(
+            scaled_noisy_latent_image, sigma = self._add_noise_continuous(
                 scaled_latent_image,
                 latent_noise,
                 timestep,
-                model.noise_scheduler.timesteps,
             )
 
             if config.model_type.has_mask_input() and config.model_type.has_conditioning_image_input():
@@ -331,7 +329,7 @@ class BaseHiDreamSetup(
             with model.transformer_autocast_context:
                 predicted_flow = model.transformer(
                     hidden_states=packed_latent_input.to(dtype=model.transformer_train_dtype.torch_dtype()),
-                    timesteps=timestep,
+                    timesteps=sigma.flatten() * model.noise_scheduler.config['num_train_timesteps'],
                     encoder_hidden_states_t5=text_encoder_3_output.to(dtype=model.transformer_train_dtype.torch_dtype()),
                     encoder_hidden_states_llama3=text_encoder_4_output.to(dtype=model.transformer_train_dtype.torch_dtype()),
                     pooled_embeds=pooled_text_encoder_output.to(dtype=model.transformer_train_dtype.torch_dtype()),
@@ -375,8 +373,6 @@ class BaseHiDreamSetup(
             batch=batch,
             data=data,
             config=config,
-            train_device=self.train_device,
-            sigmas=model.noise_scheduler.sigmas,
         ).mean()
 
     def prepare_text_caching(self, model: HiDreamModel, config: TrainConfig):
