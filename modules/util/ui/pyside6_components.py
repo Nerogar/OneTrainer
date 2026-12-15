@@ -8,8 +8,7 @@ from modules.util.enum.TimeUnit import TimeUnit
 from modules.util.path_util import supported_image_extensions, supported_video_extensions
 from modules.util.ui.pyside6_util import format_tooltip, limit_input_width
 from modules.util.ui.pyside6_validation import PySide6FieldValidator, PySide6PathValidator, PySide6RunNameValidator
-from modules.util.ui.QtTextBox import QtTextBox, QtTextPreview
-from modules.util.ui.QtToggleSwitch import QtToggleSwitch
+from modules.util.ui.QtTextBox import QtTextBox
 from modules.util.ui.UIState import BaseUIState
 
 from PySide6.QtCore import (
@@ -547,31 +546,6 @@ def text_box(
     binding = var._bind_widget(update_text)
     component.destroyed.connect(lambda: var._unbind_widget(binding))
     component.textChanged.connect(lambda: var.set(component.toPlainText()))
-    return component
-
-
-def text_preview(
-        master: QWidget,
-        row: int,
-        column: int,
-        ui_state: BaseUIState,
-        var_name: str,
-        *,
-        lines: int = 2,
-        on_click: Callable[[], None] | None = None,
-        tooltip: str | None = None,
-) -> QtTextPreview:
-    component = QtTextPreview(master, lines=lines, clickable=on_click is not None)
-    component.setMinimumWidth(140)
-    _add(_layout(master), component, row, column)
-    if on_click is not None:
-        component.clicked.connect(on_click)
-    if tooltip:
-        _set_tooltip(component, tooltip)
-    var = ui_state.get_var(var_name)
-    component.setText(str(var.get()))
-    binding = var._bind_widget(lambda value: component.setText(str(value)))
-    component.destroyed.connect(lambda: var._unbind_widget(binding))
     return component
 
 
@@ -1250,12 +1224,16 @@ def inline_frame(parent: QWidget, row: int, col: int, columnspan: int = 1) -> QW
     return frame
 
 
-def form_section(parent: QWidget, row: int, col: int, title: str, *, colspan: int = 1) -> QWidget:
-    """Create a titled panel and return its body for field construction."""
+def form_section(parent: QWidget, row: int, col: int, title: str | None, *, colspan: int = 1) -> QWidget:
+    """Create a panel and return its body for field construction. Pass title=None to omit the heading."""
     container = section_frame(parent, row, col, colspan=colspan)
     _layout(parent).setAlignment(container, Qt.AlignmentFlag.AlignTop)
-    header_label(container, 0, 0, title)
-    body = inline_frame(container, 1, 0)
+    if title is not None:
+        header_label(container, 0, 0, title)
+        body_row = 1
+    else:
+        body_row = 0
+    body = inline_frame(container, body_row, 0)
     _layout(body).setColumnStretch(1, 1)
     _layout(container).setRowStretch(2, 1)
     return body
@@ -1267,22 +1245,22 @@ def toggle_details(
         ui_state: BaseUIState,
         var_name: str,
         tooltip: str | None = None,
-) -> tuple[QtToggleSwitch, QLabel, CollapsibleForm]:
+) -> tuple[QCheckBox, QLabel, CollapsibleForm]:
     """Build a bound enable row; the caller controls when its details expand."""
     summary = inline_frame(parent, 0, 0, columnspan=2)
     field_label = label(summary, 0, 0, title, tooltip=tooltip)
-    switch = QtToggleSwitch(summary, ui_state, var_name, title)
-    _add(_layout(summary), switch, 0, 1, sticky="vw")
+    enable_switch = switch(summary, 0, 1, ui_state, var_name)
+    enable_switch.setAccessibleName(title)
     if tooltip:
         _set_tooltip(summary, tooltip)
-        _set_tooltip(switch, tooltip)
-    field_label.setBuddy(switch)
+        _set_tooltip(enable_switch, tooltip)
+    field_label.setBuddy(enable_switch)
     _pack_form(summary)
-    _DisabledToolTipFilter(switch, summary, field_label)
+    _DisabledToolTipFilter(enable_switch, summary, field_label)
     details = CollapsibleForm(parent)
     _layout(details.content).setColumnStretch(1, 1)
     _layout(parent).addWidget(details, 1, 0, 1, 2)
-    return switch, field_label, details
+    return enable_switch, field_label, details
 
 
 # ---------------------------------------------------------------------------
