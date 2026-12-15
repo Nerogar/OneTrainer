@@ -408,7 +408,7 @@ class BaseTrainingTabView(ABC):
 
         # ema stochastic rounding
         self.components.label(frame, row, 0, "EMA Stochastic Rounding",
-                              tooltip="Enables stochastic rounding for BFloat16 EMA.")
+                              tooltip="Enables stochastic rounding for BFloat16 EMA. Only impacts finetuning. No impact for LoRA-training")
         self.components.switch(frame, row, 1, ui_state, "ema_stochastic_rounding")
         row += 1
 
