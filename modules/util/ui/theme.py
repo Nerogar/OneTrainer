@@ -23,6 +23,7 @@ _LIGHT_TOKENS = {
     "text": "#000000", "field": "#1d1d1d", "surface": "#fafafa", "border": "#d3d3d3",
     "inset": "#f4f4f4", "inset_border": "#c3c3c3", "fill": "#e5e5e5", "fill_border": "#454545",
     "hover_fill": "#d3d3d3", "disabled_fill": "#eaeaea", "disabled_text": "#919191",
+    "muted_text": "#666666", "warning": "#b45309",
     "extra": "QProgressBar { background-color: #c8c8c8; }",
 }
 
@@ -31,6 +32,7 @@ _DARK_TOKENS = {
     "text": "#ffffff", "field": "#e4e4e4", "surface": "#2d2d2d", "border": "#3b3b3b",
     "inset": "#282828", "inset_border": "#535353", "fill": "#424242", "fill_border": "#c6c6c6",
     "hover_fill": "#515151", "disabled_fill": "#313131", "disabled_text": "#7f7f7f",
+    "muted_text": "#a0a0a0", "warning": "#e5a93c",
     "extra": _DARK_CHECKBOX_CSS,
 }
 
@@ -61,6 +63,12 @@ _STYLESHEET = """
     QToolButton::menu-indicator {{ subcontrol-origin: padding; subcontrol-position: right center; width: 12px; height: 12px; right: 10px; }}
     QLabel[formLabel="heading"]:enabled {{ color: {text}; }}
     QLabel[formLabel="field"]:enabled {{ color: {field}; }}
+    QLabel[statMuted="true"]:enabled {{ color: {muted_text}; }}
+    QLabel[statWarning="true"]:enabled {{ color: {warning}; font-weight: 600; }}
+    QFrame[statTable="true"] {{ background-color: {inset}; border: 1px solid {border}; border-radius: 4px; }}
+    QFrame[statCell="true"] {{ background-color: transparent; border: none; }}
+    QFrame[statCell="true"][rowBorder="true"] {{ border-top: 1px solid {border}; }}
+    QFrame[statCell="true"][colBorder="true"] {{ border-left: 1px solid {border}; }}
     QFrame[formPanel="true"] {{ background-color: {surface}; border: 1px solid {border}; border-radius: 6px; }}
     QFrame[formInset="true"] {{ background-color: {inset}; border: 1px solid {inset_border}; border-radius: 6px; }}
     QFrame[formInset="true"] QLineEdit {{
@@ -96,6 +104,12 @@ def _dark_palettes() -> tuple[QPalette, QPalette]:
     cb.setColor(r.Base, QColor("#0078d4"))
     cb.setColor(disabled, r.Base, QColor("#1e1e1e"))
     return p, cb
+
+
+def active_tokens(app: QApplication | None = None) -> dict[str, str]:
+    app = app or QApplication.instance()
+    is_dark = bool(app is not None and app.property("_ot_dark_palette"))
+    return _DARK_TOKENS if is_dark else _LIGHT_TOKENS
 
 
 def apply_theme(app: QApplication) -> None:
