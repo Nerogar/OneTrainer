@@ -225,11 +225,6 @@ platforms = ["linux-rocm", "win-rocm"]
 [tool.pixi.feature.xpu]
 platforms = ["linux-xpu", "win-xpu"]
 
-[tool.pixi.feature.xpu.activation.env]
-PYTHONNOUSERSITE = "1"
-PYTHONPATH = ""
-LD_LIBRARY_PATH = ""
-
 [tool.pixi.feature.rocm.pypi-options]
 extra-index-urls = [{ url = "https://nightly.repo.amd.com/rocm/whl-next/", exclude-newer = "0d" }]
 
