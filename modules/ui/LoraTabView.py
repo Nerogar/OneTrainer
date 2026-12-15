@@ -86,7 +86,7 @@ class BaseLoraTabView:
 
             # CANS OFT
             self.components.label(master, 5, 3, "Accelerated Newton-Schulz",
-                                  tooltip="Replaces OFT approximation with Chebyshev-Optimized Newton-Schulz (CANS) to improve orthogonalization stability and reduce error without the high computational cost of the exact solver. This is compatible with Matrix Exponential Mode.")
+                                  tooltip="Replaces OFT approximation with Chebyshev-Optimized Newton-Schulz (CANS). Converges faster, less error, less compute usage. This is compatible with Matrix Exponential Mode.")
             self.components.switch(master, 5, 4, ui_state, "oft_cans")
 
             # DoRA-OFT (DOFT)
