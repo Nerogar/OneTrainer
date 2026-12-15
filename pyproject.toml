@@ -61,7 +61,7 @@ dependencies = [
     # ui
     "pydantic==2.14.3",
     # Match `pyside6` below to this version
-    "PySide6==6.12.0.*",
+    "PySide6==6.12.1.*",
 
     # cloud
     "runpod==2.3.0",
@@ -231,7 +231,7 @@ c-compiler = "*"
 cxx-compiler = "*"
 libgl = "*"
 libglib = "*"
-pyside6 = "6.12.0.*"
+pyside6 = "6.12.1.*"
 
 [tool.pixi.target.osx-arm64.dependencies]
 c-compiler = "*"
