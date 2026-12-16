@@ -93,9 +93,10 @@ class BaseQwenSetup(
                 timestep,
             )
 
+            flow = latent_noise - scaled_latent_image
             if not deterministic:
-                scaled_noisy_latent_image, latent_noise = self._apply_ciop(
-                    scaled_noisy_latent_image, latent_noise, config, generator, rand
+                scaled_noisy_latent_image, flow = self._apply_ciop(
+                    scaled_noisy_latent_image, flow, config, generator
                 )
 
             latent_input = scaled_noisy_latent_image
@@ -127,7 +128,6 @@ class BaseQwenSetup(
                 width=latent_input.shape[-1],
             )
 
-            flow = latent_noise - scaled_latent_image
             model_output_data = {
                 'loss_type': 'target',
                 'timestep': timestep,

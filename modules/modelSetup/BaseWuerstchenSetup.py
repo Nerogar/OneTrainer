@@ -217,9 +217,10 @@ class BaseWuerstchenSetup(
                 self.__alpha_cumprod,
             )
 
+            target_noise = latent_noise
             if not deterministic:
-                scaled_noisy_latent_image, latent_noise = self._apply_ciop(
-                    scaled_noisy_latent_image, latent_noise, config, generator, rand
+                scaled_noisy_latent_image, target_noise = self._apply_ciop(
+                    scaled_noisy_latent_image, target_noise, config, generator
                 )
 
             text_embedding, pooled_text_text_embedding = model.encode_text(
@@ -269,7 +270,7 @@ class BaseWuerstchenSetup(
                 'loss_type': 'target',
                 'predicted': predicted_latent_noise,
                 'prediction_type': 'epsilon',  # the DDPMWuerstchenScheduler only supports eps prediction
-                'target': latent_noise,
+                'target': target_noise,
                 'timestep': timestep,
             }
 

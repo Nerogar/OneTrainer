@@ -97,13 +97,10 @@ class BaseErnieSetup(
                 timestep,
             )
 
+            flow = latent_noise - scaled_latent_image
             if not deterministic:
-                scaled_noisy_latent_image, latent_noise = self._apply_ciop(
-                    scaled_noisy_latent_image,
-                    latent_noise,
-                    config,
-                    generator,
-                    rand
+                scaled_noisy_latent_image, flow = self._apply_ciop(
+                    scaled_noisy_latent_image, flow, config, generator
                 )
 
             predicted_flow = model.transformer(
@@ -114,7 +111,6 @@ class BaseErnieSetup(
                 return_dict=False,
             )[0]
 
-            flow = latent_noise - scaled_latent_image
             model_output_data = {
                 'loss_type': 'target',
                 'timestep': timestep,

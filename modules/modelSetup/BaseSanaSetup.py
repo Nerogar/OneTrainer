@@ -183,9 +183,10 @@ class BaseSanaSetup(
                 timestep,
             )
 
+            flow = latent_noise - scaled_latent_image
             if not deterministic:
-                scaled_noisy_latent_image, latent_noise = self._apply_ciop(
-                    scaled_noisy_latent_image, latent_noise, config, generator, rand
+                scaled_noisy_latent_image, flow = self._apply_ciop(
+                    scaled_noisy_latent_image, flow, config, generator
                 )
 
             if config.model_type.has_mask_input() and config.model_type.has_conditioning_image_input():
@@ -202,7 +203,6 @@ class BaseSanaSetup(
                 timestep=sigma.flatten() * model.noise_scheduler.config['num_train_timesteps'],
             ).sample
 
-            flow = latent_noise - scaled_latent_image
             model_output_data = {
                 'loss_type': 'target',
                 'timestep': timestep,

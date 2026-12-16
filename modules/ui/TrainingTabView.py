@@ -754,15 +754,18 @@ class BaseTrainingTabView(ABC):
             row += 1
 
         # CIOP noise weight
-        self.components.label(frame, row, 0, "I/O Noise Weight",
-                         tooltip="Applies Coordinated Input-Output Perturbation (CIOP) to each training step.")
-        self.components.entry(frame, row, 1, ui_state, "ciop_noise_weight")
+        self.components.label(frame, row, 0, "CIOP Noise Weight",
+                              tooltip="Coordinated Input-Output Perturbation (CIOP). Injects independent zero-mean Gaussian noise of this standard deviation into both the noisy latent input and prediction target with the configured probability (unlike Perturbation Noise Weight, which injects a shared perturbation before target construction). Typical starting values: 0.05-0.1. Set to 0 to disable.",
+                              wide_tooltip=True)
+        self.components.entry(frame, row, 1, ui_state, "ciop_noise_weight", max_width=7, required=True,
+                              extra_validate=check_range(lower=0, message="CIOP noise weight must be at least 0"))
         row += 1
 
         # CIOP noise probability
-        self.components.label(frame, row, 0, "I/O Noise Probability",
-                         tooltip="The probability of I/O perturbation noise for each training step")
-        self.components.entry(frame, row, 1, ui_state, "ciop_p")
+        self.components.label(frame, row, 0, "CIOP Probability",
+                              tooltip="Probability per sample of applying CIOP noise injection during training (0 to 1; paper recommends 0.8).")
+        self.components.entry(frame, row, 1, ui_state, "ciop_p", max_width=7, required=True,
+                              extra_validate=check_range(lower=0, upper=1, message="CIOP probability must be between 0 and 1"))
         row += 1
 
         # perturbation noise weight

@@ -2,7 +2,6 @@ import collections.abc
 import math
 from abc import ABCMeta
 from contextlib import contextmanager
-from random import Random
 
 from modules.util.config.TrainConfig import TrainConfig
 from modules.util.enum.TimestepDistribution import TimestepDistribution
@@ -134,45 +133,48 @@ class ModelSetupNoiseMixin(metaclass=ABCMeta):
 
         return noise
 
+    @staticmethod
     def _apply_ciop(
-            self,
             noisy_latent: Tensor,
-            target_noise: Tensor,
+            target: Tensor,
             config: TrainConfig,
             generator: Generator,
-            rand: Random
     ) -> tuple[Tensor, Tensor]:
         """
-        Applies Coordinated Input-Output Perturbation (CIOP) as per Equation (6) & (7).
-        Paper: "Bidirectional Noise Injection: Enhancing Diffusion Models via Coordinated Input-Output Perturbation"
+        Applies Coordinated Input-Output Perturbation (CIOP) as per Equation (6), Theorem 1,
+        and Algorithm 1 of "Bidirectional Noise Injection: Enhancing Diffusion Models via
+        Coordinated Input-Output Perturbation".
 
-        With probability p, injects independent Gaussian noise to both the noisy latent
-        and the target noise.
+        Independently for each sample in the batch with probability `config.ciop_p`, injects
+        independent zero-mean Gaussian noise N(0, ciop_noise_weight^2 * I) into both the
+        noisy latent input and the prediction target. `config.ciop_noise_weight` is the
+        standard deviation (delta_inj), not the variance (delta_inj^2).
         """
         ciop_noise_weight = config.ciop_noise_weight
-        if ciop_noise_weight != 0:
-            prob_threshold = torch.rand(1, generator=generator, device=noisy_latent.device)
-
-            apply_mask = (prob_threshold < config.ciop_p).to(noisy_latent.dtype)
+        if ciop_noise_weight > 0 and config.ciop_p > 0:
+            batch_size = noisy_latent.shape[0]
+            mask_shape = (batch_size,) + (1,) * (noisy_latent.ndim - 1)
+            prob_threshold = torch.rand(mask_shape, generator=generator, device=noisy_latent.device)
+            apply_mask = prob_threshold < config.ciop_p
 
             eps_in = torch.randn(
                 noisy_latent.shape,
                 generator=generator,
                 device=noisy_latent.device,
-                dtype=noisy_latent.dtype
-            ) * (ciop_noise_weight * apply_mask)
+                dtype=noisy_latent.dtype,
+            ) * (ciop_noise_weight * apply_mask.to(dtype=noisy_latent.dtype))
 
             eps_out = torch.randn(
-                target_noise.shape,
+                target.shape,
                 generator=generator,
-                device=target_noise.device,
-                dtype=target_noise.dtype
-            ) * (ciop_noise_weight * apply_mask)
+                device=target.device,
+                dtype=target.dtype,
+            ) * (ciop_noise_weight * apply_mask.to(device=target.device, dtype=target.dtype))
 
             noisy_latent = noisy_latent + eps_in
-            target_noise = target_noise + eps_out
+            target = target + eps_out
 
-        return noisy_latent, target_noise
+        return noisy_latent, target
 
     def _get_timestep_discrete(
             self,

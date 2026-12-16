@@ -96,6 +96,12 @@ class BaseAnimaSetup(
                 timestep,
             )
 
+            flow = latent_noise - scaled_latent_image
+            if not deterministic:
+                scaled_noisy_latent_image, flow = self._apply_ciop(
+                    scaled_noisy_latent_image, flow, config, generator
+                )
+
             # Anima latents are 5D (B,16,1,H/8,W/8) — no pack/unpack needed.
             # CosmosTransformer3DModel requires padding_mask in pixel space (1,1,H,W).
             latent_h, latent_w = scaled_noisy_latent_image.shape[-2], scaled_noisy_latent_image.shape[-1]
@@ -111,7 +117,6 @@ class BaseAnimaSetup(
                 return_dict=False,
             )[0]
 
-            flow = latent_noise - scaled_latent_image
             model_output_data = {
                 'loss_type': 'target',
                 'timestep': timestep,

@@ -93,9 +93,10 @@ class BaseZImageSetup(
                 timestep,
             )
 
+            flow = latent_noise - scaled_latent_image
             if not deterministic:
-                scaled_noisy_latent_image, latent_noise = self._apply_ciop(
-                    scaled_noisy_latent_image, latent_noise, config, generator, rand
+                scaled_noisy_latent_image, flow = self._apply_ciop(
+                    scaled_noisy_latent_image, flow, config, generator
                 )
 
             latent_input = scaled_noisy_latent_image.unsqueeze(2).to(dtype=model.train_dtype.torch_dtype())
@@ -111,7 +112,6 @@ class BaseZImageSetup(
             predicted_flow = - torch.stack(output_list, dim=0).squeeze(dim=2)
 
 
-            flow = latent_noise - scaled_latent_image
             model_output_data = {
                 'loss_type': 'target',
                 'timestep': timestep,
