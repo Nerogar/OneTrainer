@@ -153,23 +153,25 @@ class ModelSetupNoiseMixin(metaclass=ABCMeta):
         ciop_noise_weight = config.ciop_noise_weight
         if ciop_noise_weight > 0 and config.ciop_p > 0:
             batch_size = noisy_latent.shape[0]
-            mask_shape = (batch_size,) + (1,) * (noisy_latent.ndim - 1)
-            prob_threshold = torch.rand(mask_shape, generator=generator, device=noisy_latent.device)
+            prob_threshold = torch.rand((batch_size,), generator=generator, device=noisy_latent.device)
             apply_mask = prob_threshold < config.ciop_p
+
+            in_mask = apply_mask.view((batch_size,) + (1,) * (noisy_latent.ndim - 1))
+            out_mask = apply_mask.view((batch_size,) + (1,) * (target.ndim - 1))
 
             eps_in = torch.randn(
                 noisy_latent.shape,
                 generator=generator,
                 device=noisy_latent.device,
                 dtype=noisy_latent.dtype,
-            ) * (ciop_noise_weight * apply_mask.to(dtype=noisy_latent.dtype))
+            ) * (ciop_noise_weight * in_mask.to(dtype=noisy_latent.dtype))
 
             eps_out = torch.randn(
                 target.shape,
                 generator=generator,
                 device=target.device,
                 dtype=target.dtype,
-            ) * (ciop_noise_weight * apply_mask.to(device=target.device, dtype=target.dtype))
+            ) * (ciop_noise_weight * out_mask.to(dtype=target.dtype))
 
             noisy_latent = noisy_latent + eps_in
             target = target + eps_out
