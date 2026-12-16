@@ -3,6 +3,28 @@ import math
 import torch
 import torch.nn as nn
 
+try:
+    from modules.util.triton_oft import (
+        _MONOLITHIC_MAX_BLOCK,
+        TRITON_ORTHO_MIN_BLOCK,
+        _fast_path_mode,
+        _spectral_clip,
+        _TritonOFTRotateFn,
+        _TritonOrthRotationFn,
+    )
+except ImportError as e:
+    # No triton (or triton import failure): the eager PyTorch path below is
+    # the only implementation available.
+    print(str(e) + ", continuing without triton OFT fast path")
+
+    def _fast_path_mode(use_cayley_neumann: bool, use_matrix_exp: bool, oft_cans: bool):
+        return None
+
+    # Never dispatched to (mode is None above short-circuits every gate), but
+    # keep the names bound so reordering conditions cannot raise NameError.
+    TRITON_ORTHO_MIN_BLOCK = 0
+    _MONOLITHIC_MAX_BLOCK = 0
+
 
 class MultiplicativeDropoutLayer(nn.Module):
     """
@@ -50,6 +72,7 @@ class OFTRotationModule(nn.Module):
         oft_cans=False,
         dropout_probability=0.0,
         oft_clipped_norm: float | None = None,
+        use_oft_triton: bool = True,
     ):
         super().__init__()
         self.r = r
@@ -58,6 +81,9 @@ class OFTRotationModule(nn.Module):
         self.in_features = in_features
         self.weight = nn.Parameter(torch.empty(r, n_elements))
         self.block_share = block_share
+        # Kernel/compile-mode switch: False forces the eager PyTorch path even
+        # when the Triton fast path would otherwise apply (CUDA + block size).
+        self.use_oft_triton = bool(use_oft_triton)
         if oft_scaled:
             # Register a persistent buffer to indicate this module uses Scaled OFT.
             # This embeds the scaling configuration directly into the state_dict,
@@ -179,6 +205,37 @@ class OFTRotationModule(nn.Module):
         """
         Perform the Cayley parametrization on a batch of skew-symmetric matrices.
         """
+        mode = _fast_path_mode(use_cayley_neumann, use_matrix_exp, oft_cans)
+        if (
+            mode is not None
+            and self.use_oft_triton
+            and Q.is_cuda
+            and Q.dtype in (torch.float16, torch.bfloat16, torch.float32)
+            and TRITON_ORTHO_MIN_BLOCK <= block_size <= _MONOLITHIC_MAX_BLOCK
+        ):
+            clip = None
+            if self.oft_clipped_norm is not None:
+                # One fused kernel: builds the skew Q implicitly from the
+                # packed generator, runs the power-iteration step, forms
+                # sigma/f/fp, and updates the u_state/v_state buffers in
+                # place during training (mirroring the fallback's no_grad
+                # _spectral_norm).  The vectors/factors are constants for the
+                # rotation kernel.
+                with torch.no_grad():
+                    u_n, v_n, f, fp = _spectral_clip(
+                        Q, self.u_state, self.v_state, block_size,
+                        float(self.oft_clipped_norm), self.training,
+                    )
+                clip = (u_n, v_n, f, fp)
+            nsteps = 0
+            if mode >= 2:
+                # step counts mirror the _cans_newton_schulz_iteration callers
+                # (fewer steps in bf16; the kernel's coefficient recurrence is
+                # deterministic, so any count stays consistent fwd vs bwd).
+                bf16_steps, fp32_steps = (3, 5) if mode == 3 else (5, 7)
+                nsteps = bf16_steps if Q.dtype == torch.bfloat16 else fp32_steps
+            return _TritonOrthRotationFn.apply(Q, block_size, self.rows, self.cols, mode, clip, nsteps)
+
         b, _ = Q.shape
         previous_dtype = Q.dtype
 
@@ -243,6 +300,38 @@ class OFTRotationModule(nn.Module):
 
     def forward(self, x):
         required_dtype = x.dtype
+        mode = _fast_path_mode(self.use_cayley_neumann, self.use_matrix_exp, self.oft_cans)
+        # Fused rotation-apply fast path (monolithic kernels, block <= 64):
+        # the weight scaling, the orthogonalization R(Q) and the x @ R
+        # application collapse into one Triton launch (its backward emits the
+        # packed-generator and activation gradients together).  Gated off for
+        # generator dropout and block_share (the repeat would need a segmented
+        # dq reduction); those keep the _cayley_batch + einsum path below.
+        if (
+            mode is not None
+            and self.use_oft_triton
+            and self.weight.is_cuda
+            and x.is_cuda
+            and TRITON_ORTHO_MIN_BLOCK <= self.block_size <= _MONOLITHIC_MAX_BLOCK
+            and not self.block_share
+            and self.dropout.p == 0.0
+            and x.shape[-1] == self.in_features
+        ):
+            inv_scale = 1.0 / (2.0 * math.sqrt(self.block_size - 1)) if self.oft_scaled else 1.0
+            use_bf16 = required_dtype == torch.bfloat16 or (
+                torch.is_autocast_enabled(x.device.type)
+                and torch.get_autocast_dtype(x.device.type) == torch.bfloat16
+            )
+            bf16_steps, fp32_steps = (3, 5) if mode == 3 else (5, 7)
+            clipped = self.oft_clipped_norm is not None
+            return _TritonOFTRotateFn.apply(
+                self.weight, x, self.block_size, mode,
+                self.oft_clipped_norm, self.training,
+                self.u_state if clipped else None,
+                self.v_state if clipped else None,
+                bf16_steps if use_bf16 else fp32_steps,
+                inv_scale,
+            )
         if required_dtype != self.weight.dtype:
             x = x.to(self.weight.dtype)
 
