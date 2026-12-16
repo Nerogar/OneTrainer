@@ -36,6 +36,14 @@ class MultiplicativeDropoutLayer(nn.Module):
         super().__init__()
         self.p = p
 
+    def sample_mask(self, D, device, dtype):
+        """Sample the per-block keep-mask of shape (D, 1, 1): 1s keep the
+        learned rotation block, 0s replace it with the identity."""
+        if not self.training or self.p <= 0 or D <= 1:
+            return None
+        keep_prob = 1.0 - self.p
+        return torch.empty(D, 1, 1, device=device, dtype=dtype).bernoulli_(p=keep_prob)
+
     def forward(self, x):
         if self.training and self.p > 0:
             if x.shape[-1] != x.shape[-2]:
@@ -46,10 +54,7 @@ class MultiplicativeDropoutLayer(nn.Module):
             if D == 1:
                 return x
 
-            keep_prob = 1.0 - self.p
-
-            # This 'stochastic_mask' has 1s for blocks to keep, and 0s for blocks to replace with Identity.
-            stochastic_mask = torch.empty(D, 1, 1, device=x.device, dtype=x.dtype).bernoulli_(p=keep_prob)
+            stochastic_mask = self.sample_mask(D, x.device, x.dtype)
 
             eye_matrix = torch.eye(H, device=x.device, dtype=x.dtype).unsqueeze(0)
 
@@ -302,11 +307,12 @@ class OFTRotationModule(nn.Module):
         required_dtype = x.dtype
         mode = _fast_path_mode(self.use_cayley_neumann, self.use_matrix_exp, self.oft_cans)
         # Fused rotation-apply fast path (monolithic kernels, block <= 64):
-        # the weight scaling, the orthogonalization R(Q) and the x @ R
-        # application collapse into one Triton launch (its backward emits the
-        # packed-generator and activation gradients together).  Gated off for
-        # generator dropout and block_share (the repeat would need a segmented
-        # dq reduction); those keep the _cayley_batch + einsum path below.
+        # the weight scaling, the orthogonalization R(Q), the multiplicative
+        # generator dropout and the x @ R application collapse into one Triton
+        # launch (its backward emits the packed-generator and activation
+        # gradients together).  Gated off for block_share (the repeat would
+        # need a segmented dq reduction); that keeps the _cayley_batch +
+        # einsum path below.
         if (
             mode is not None
             and self.use_oft_triton
@@ -314,7 +320,6 @@ class OFTRotationModule(nn.Module):
             and x.is_cuda
             and TRITON_ORTHO_MIN_BLOCK <= self.block_size <= _MONOLITHIC_MAX_BLOCK
             and not self.block_share
-            and self.dropout.p == 0.0
             and x.shape[-1] == self.in_features
         ):
             inv_scale = 1.0 / (2.0 * math.sqrt(self.block_size - 1)) if self.oft_scaled else 1.0
@@ -324,6 +329,7 @@ class OFTRotationModule(nn.Module):
             )
             bf16_steps, fp32_steps = (3, 5) if mode == 3 else (5, 7)
             clipped = self.oft_clipped_norm is not None
+            dropout_mask = self.dropout.sample_mask(self.r, x.device, x.dtype)
             return _TritonOFTRotateFn.apply(
                 self.weight, x, self.block_size, mode,
                 self.oft_clipped_norm, self.training,
@@ -331,6 +337,7 @@ class OFTRotationModule(nn.Module):
                 self.v_state if clipped else None,
                 bf16_steps if use_bf16 else fp32_steps,
                 inv_scale,
+                dropout_mask,
             )
         if required_dtype != self.weight.dtype:
             x = x.to(self.weight.dtype)

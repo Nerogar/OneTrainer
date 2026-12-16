@@ -785,6 +785,7 @@ def _oft_rot_apply_fwd_kernel(
     x_ptr,
     out_ptr,
     r_buf_ptr,
+    mask_ptr,
     scratch_ptr,
     f_ptr,
     gn_ptr,
@@ -800,16 +801,19 @@ def _oft_rot_apply_fwd_kernel(
     BLOCK_SZ: tl.constexpr,
     MODE: tl.constexpr,
     CLIPPED: tl.constexpr,
+    DROPOUT: tl.constexpr,
     NSTEPS: tl.constexpr,
     USE_BF16: tl.constexpr,
     BM: tl.constexpr,
 ):
     """Fused OFT rotation application (one program per block row):
     R = R(Q) from the packed generator with the 1/scaling_factor weight scale
-    folded into the skew build, R saved fp32 to ``r_buf`` for the backward's
-    dx, then ``out[:, b*S:(b+1)*S] = x[:, b*S:(b+1)*S] @ R[b]`` tiled over the
+    folded into the skew build, multiplicative generator dropout applied to R
+    (``DROPOUT``: per-block keep-mask replaces dropped blocks with the
+    identity), R saved fp32 to ``r_buf`` for the backward's dx, then
+    ``out[:, b*S:(b+1)*S] = x[:, b*S:(b+1)*S] @ R[b]`` tiled over the
     M activation rows.  One launch replaces the eager weight-scale + cayley +
-    bmm + reshape/permute/cast glue.
+    dropout + bmm + reshape/permute/cast glue.
     """
     b = tl.program_id(0).to(tl.int64)
     R = _build_rotation(
@@ -829,6 +833,14 @@ def _oft_rot_apply_fwd_kernel(
         NSTEPS=NSTEPS,
         USE_BF16=USE_BF16,
     )
+    if DROPOUT:
+        # Multiplicative dropout: R_eff = m * R + (1 - m) * I with m in {0, 1}
+        # per block row.  r_buf below therefore holds the *effective*
+        # rotation, which is what the backward's dx must use.
+        m = tl.load(mask_ptr + b).to(tl.float32)
+        rd = tl.arange(0, BLOCK_SZ)[:, None]
+        cd = tl.arange(0, BLOCK_SZ)[None, :]
+        R = m * R + (1.0 - m) * ((rd == cd) & (rd < BS)).to(tl.float32)
     rr = tl.arange(0, BLOCK_SZ)
     rok = (rr[:, None] < BS) & (rr[None, :] < BS)
     tl.store(r_buf_ptr + b * stride_rb + rr[:, None] * BS + rr[None, :], R, mask=rok)
@@ -858,6 +870,7 @@ def _oft_rot_apply_bwd_kernel(
     dq_ptr,
     dx_ptr,
     r_buf_ptr,
+    mask_ptr,
     scratch_ptr,
     u_ptr,
     v_ptr,
@@ -878,6 +891,7 @@ def _oft_rot_apply_bwd_kernel(
     BLOCK_SZ: tl.constexpr,
     MODE: tl.constexpr,
     CLIPPED: tl.constexpr,
+    DROPOUT: tl.constexpr,
     NSTEPS: tl.constexpr,
     USE_BF16: tl.constexpr,
     BM: tl.constexpr,
@@ -885,7 +899,10 @@ def _oft_rot_apply_bwd_kernel(
     """Backward of ``_oft_rot_apply_fwd_kernel`` -- one program per block row
     produces BOTH outputs: g = sum_m x[m]^T go[m] feeds the rotation adjoint
     (packed dq, with the 1/scaling_factor chain factor folded into the final
-    store), and dx[m] = go[m] @ R[b]^T using the forward-saved fp32 R.
+    store), and dx[m] = go[m] @ R[b]^T using the forward-saved fp32 R (the
+    masked/effective rotation when DROPOUT).  The dropout adjoint is just the
+    keep-mask on g: the chain is linear in G, so masking G zeroes dq for
+    dropped blocks.
     """
     b = tl.program_id(0).to(tl.int64)
     cc = tl.arange(0, BLOCK_SZ)
@@ -901,6 +918,10 @@ def _oft_rot_apply_bwd_kernel(
         xt = tl.load(x_base + rm[:, None] * stride_xb + cc[None, :], mask=tmask, other=0.0)
         gt = tl.load(go_base + rm[:, None] * stride_xb + cc[None, :], mask=tmask, other=0.0)
         g += _prec_dot(tl.trans(xt), gt, USE_BF16)
+    if DROPOUT:
+        # Dropped blocks have R_eff = I, independent of Q: zero their adjoint
+        # before the chain (also kills the clipping term for those blocks).
+        g = g * tl.load(mask_ptr + b).to(tl.float32)
     _adjoint_packed(
         g,
         q_vec_ptr,
@@ -941,18 +962,24 @@ def _oft_rot_apply_bwd_kernel(
 
 
 class _TritonOFTRotateFn(torch.autograd.Function):
-    """Fused monolithic OFT rotation-apply: weight scaling + R(Q) + x @ R.
+    """Fused monolithic OFT rotation-apply: weight scaling + R(Q) +
+    multiplicative generator dropout + x @ R.
 
     ``inv_scale`` = 1 / scaling_factor (the OFT weight scale folded into the
     kernel's skew build); the backward emits the packed-generator gradient and
     the activation gradient from the same launch.  Spectral clipping
     (``clip_norm``) runs its fused power-iteration kernel inside ``forward``
     on the *effective* (scaled) weights, mirroring ``_cayley_batch``.
+    ``mask`` (optional, contiguous, one entry per rotation block) is the
+    MultiplicativeDropoutLayer keep-mask: 1 keeps the block's rotation, 0
+    replaces it with the identity (applied to R in the forward, and to the
+    rotation adjoint in the backward).
     """
 
     @staticmethod
-    def forward(ctx, q_vec, x, block_size, mode, clip_norm, training, u_state, v_state, nsteps, inv_scale):
+    def forward(ctx, q_vec, x, block_size, mode, clip_norm, training, u_state, v_state, nsteps, inv_scale, mask=None):
         q_c = q_vec.contiguous()
+        has_dropout = mask is not None
         b = q_c.shape[0]
         S = block_size
         H = b * S
@@ -989,6 +1016,7 @@ class _TritonOFTRotateFn(torch.autograd.Function):
                 x2,
                 out,
                 r_buf,
+                mask if has_dropout else q_c,
                 scratch if scratch is not None else q_c,
                 f if f is not None else q_c,
                 gn_buf if gn_buf is not None else q_c,
@@ -1004,6 +1032,7 @@ class _TritonOFTRotateFn(torch.autograd.Function):
                 BLOCK_SZ=p,
                 MODE=mode,
                 CLIPPED=clip is not None,
+                DROPOUT=has_dropout,
                 NSTEPS=nsteps,
                 USE_BF16=use_bf16,
                 BM=_APPLY_BM,
@@ -1015,6 +1044,7 @@ class _TritonOFTRotateFn(torch.autograd.Function):
         ctx.clip = clip
         ctx.nsteps = nsteps
         ctx.inv_scale = inv_scale
+        ctx.mask = mask
         ctx.scratch = scratch
         ctx.gn_buf = gn_buf
         ctx.r_buf = r_buf
@@ -1024,8 +1054,10 @@ class _TritonOFTRotateFn(torch.autograd.Function):
     @staticmethod
     def backward(ctx, grad_out):
         if grad_out is None:
-            return (None,) * 10
+            return (None,) * 11
         q_c, x2 = ctx.saved_tensors
+        mask = ctx.mask
+        has_dropout = mask is not None
         S, mode, nsteps = ctx.block_size, ctx.mode, ctx.nsteps
         b = q_c.shape[0]
         M, H = x2.shape
@@ -1045,6 +1077,7 @@ class _TritonOFTRotateFn(torch.autograd.Function):
                 dq_vec,
                 dx,
                 ctx.r_buf,
+                mask if has_dropout else q_c,
                 ctx.scratch if ctx.scratch is not None else q_c,
                 u if u is not None else q_c,
                 v if v is not None else q_c,
@@ -1065,9 +1098,10 @@ class _TritonOFTRotateFn(torch.autograd.Function):
                 BLOCK_SZ=p,
                 MODE=mode,
                 CLIPPED=ctx.clip is not None,
+                DROPOUT=has_dropout,
                 NSTEPS=nsteps,
                 USE_BF16=ctx.use_bf16,
                 BM=_APPLY_BM,
                 num_warps=8 if p >= 64 else 4,
             )
-        return dq_vec, dx.view(grad_out.shape), None, None, None, None, None, None, None, None
+        return dq_vec, dx.view(grad_out.shape), None, None, None, None, None, None, None, None, None
