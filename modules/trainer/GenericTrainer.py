@@ -288,7 +288,7 @@ class GenericTrainer(BaseTrainer):
                     else:
                         if self.config.samples_to_tensorboard and sampler_output.file_type == FileType.IMAGE:
                             self.tensorboard.add_image(
-                                f"sample{str(i)} - {prompt_label}", pil_to_tensor(sampler_output.data),
+                                f"sample{str(i)} - {prompt_label}{folder_postfix}", pil_to_tensor(sampler_output.data),
                                 train_progress.global_step
                             )
                         self.callbacks.on_sample_default(sampler_output)
