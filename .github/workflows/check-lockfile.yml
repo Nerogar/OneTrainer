@@ -1,4 +1,7 @@
 name: Check Lockfile
+defaults:
+  run:
+    shell: bash -ieo pipefail {0}
 on:
   push:
     branches:
