@@ -44,7 +44,10 @@ def fit_form(frame: QWidget) -> None:
         combo.ensurePolished()
         if isinstance(combo, components.SelectedTextComboBox):
             continue
-        combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        # Default AdjustToContentsOnFirstShow already computes the full-contents
+        # sizeHint() for newly constructed dropdowns before setFixedWidth() locks it;
+        # AdjustToContents starts a 20 ms internal timer per QComboBox, exhausting
+        # Windows' 16-timer multimedia limit in Qt 6.12.1+.
         combo.setFixedWidth(min(combo.sizeHint().width(), combo.maximumWidth()))
     components._pack_form(frame)
 
