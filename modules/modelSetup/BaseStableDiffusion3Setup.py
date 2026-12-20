@@ -259,19 +259,17 @@ class BaseStableDiffusion3Setup(
 
             latent_noise = self._create_noise(scaled_latent_image, config, generator)
 
-            timestep = self._get_timestep_discrete(
-                model.noise_scheduler.config['num_train_timesteps'],
+            timestep = self._get_timestep_continuous(
                 deterministic,
                 generator,
                 scaled_latent_image.shape[0],
                 config,
             )
 
-            scaled_noisy_latent_image, sigma = self._add_noise_discrete(
+            scaled_noisy_latent_image, sigma = self._add_noise_continuous(
                 scaled_latent_image,
                 latent_noise,
                 timestep,
-                model.noise_scheduler.timesteps,
             )
 
             if config.model_type.has_mask_input() and config.model_type.has_conditioning_image_input():
@@ -283,7 +281,7 @@ class BaseStableDiffusion3Setup(
 
             predicted_flow = model.transformer(
                 hidden_states=latent_input.to(dtype=model.train_dtype.torch_dtype()),
-                timestep=timestep,
+                timestep=sigma.flatten() * model.noise_scheduler.config['num_train_timesteps'],
                 encoder_hidden_states=text_encoder_output.to(dtype=model.train_dtype.torch_dtype()),
                 pooled_projections=pooled_text_encoder_output.to(dtype=model.train_dtype.torch_dtype()),
                 return_dict=True
@@ -321,8 +319,6 @@ class BaseStableDiffusion3Setup(
             batch=batch,
             data=data,
             config=config,
-            train_device=self.train_device,
-            sigmas=model.noise_scheduler.sigmas,
         ).mean()
 
     def prepare_text_caching(self, model: StableDiffusion3Model, config: TrainConfig):

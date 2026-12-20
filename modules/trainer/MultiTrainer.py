@@ -16,7 +16,12 @@ import torch
 
 
 class MultiTrainer(BaseTrainer):
-    def __init__(self, config: TrainConfig, callbacks: TrainCallbacks, commands: TrainCommands):
+    def __init__(
+        self,
+        config: TrainConfig,
+        callbacks: TrainCallbacks,
+        commands: TrainCommands,
+    ):
         super().__init__(config, callbacks, commands)
         if config.samples_to_tensorboard:
             print("Warning: If 'Samples To Tensorboard' is enabled, only one GPU is used for sampling!")
@@ -36,7 +41,13 @@ class MultiTrainer(BaseTrainer):
                         "especially for full finetuning.\n")
 
     @staticmethod #must be static and not use __ prefix, otherwise the pickling done by torch.multiprocessing fails
-    def _train_process(spawn_rank: int, world_size: int, config_dict: dict, devices: list[torch.device], callbacks: TrainCallbacks=None):
+    def _train_process(
+        spawn_rank: int,
+        world_size: int,
+        config_dict: dict,
+        devices: list[torch.device],
+        callbacks: TrainCallbacks = None,
+    ):
         if callbacks is None:
             callbacks = TrainCallbacks()
         rank = spawn_rank + 1
@@ -61,16 +72,21 @@ class MultiTrainer(BaseTrainer):
         if multi.is_master():
             print("GPUs synchronized.")
 
-
-        trainer = GenericTrainer(config, callbacks, TrainCommands())
+        trainer = GenericTrainer(
+            config,
+            callbacks,
+            TrainCommands(),
+        )
         try:
-            trainer.start()
-            trainer.train()
-        except Exception:
-            traceback.print_exc()
-            raise
+            try:
+                trainer.start()
+                trainer.train()
+            except Exception:
+                traceback.print_exc()
+                raise
+            finally:
+                trainer.end()
         finally:
-            trainer.end()
             torch.distributed.destroy_process_group()
 
     def train(self):
@@ -84,10 +100,21 @@ class MultiTrainer(BaseTrainer):
             devices = [torch.device(self.config.train_device, int(d)) for d in devices]
             world_size = len(devices)
 
-        workers = torch.multiprocessing.spawn(MultiTrainer._train_process, args=(world_size, config_dict, devices), nprocs=world_size - 1, join=False)
+        workers = torch.multiprocessing.spawn(
+            MultiTrainer._train_process,
+            args=(world_size, config_dict, devices, None),
+            nprocs=world_size - 1,
+            join=False,
+        )
 
         multi.set_global_commands(self.commands)
-        MultiTrainer._train_process(-1, world_size, config_dict, devices, callbacks=self.callbacks) #main process is rank #0
+        MultiTrainer._train_process(
+            -1,
+            world_size,
+            config_dict,
+            devices,
+            callbacks=self.callbacks,
+        ) #main process is rank #0
         workers.join()
 
     def end(self):

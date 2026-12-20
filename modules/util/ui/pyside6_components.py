@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSizePolicy,
+    QSpacerItem,
     QStyle,
     QStyleOptionButton,
     QStyleOptionComboBox,
@@ -429,6 +430,7 @@ def label(
         cell_alignment = Qt.AlignTop | Qt.AlignLeft
     if tooltip:
         _set_tooltip(component, tooltip, wide_tooltip)
+        _DisabledToolTipFilter(component)
     layout = _layout(master)
     layout.addWidget(component, row, column, 1, colspan)
     layout.setAlignment(component, cell_alignment)
@@ -1062,6 +1064,8 @@ def options_kv(
         var_name: str,
         command: Callable[[Any], None] | None = None,
         sticky: str = "new",
+        *,
+        fit_to_selection: bool = False,
 ) -> QComboBox:
     var = ui_state.get_var(var_name)
     keys = [key for key, _ in values]
@@ -1099,7 +1103,7 @@ def options_kv(
                 break
         _updating = False
 
-    combo = NoScrollComboBox(master)
+    combo = SelectedTextComboBox(master) if fit_to_selection else NoScrollComboBox(master)
     combo.addItems(keys)
     # set initial display from current var value
     for k, v in values:
@@ -1226,15 +1230,41 @@ def double_progress(
     return set_1, set_2
 
 
-def section_frame(parent: QWidget, row: int, col: int = 0, colspan: int = 1) -> QFrame:
-    frame = QFrame(parent)
-    frame.setFrameShape(QFrame.Shape.StyledPanel)
-    frame.setProperty("formPanel", True)
+def section_frame(parent: QWidget, row: int, col: int = 0, colspan: int = 1, *, framed: bool = True) -> QWidget:
+    if framed:
+        frame = QFrame(parent)
+        frame.setFrameShape(QFrame.Shape.StyledPanel)
+        frame.setProperty("formPanel", True)
+        margins = (PAD, PAD, PAD, PAD)
+    else:
+        frame = QWidget(parent)
+        margins = (PAD + 1, 0, PAD + 1, 0)
     _layout(parent).addWidget(frame, row, col, 1, colspan)
     frame_lo = _layout(frame)
     frame_lo.setColumnStretch(0, 1)
-    frame_lo.setContentsMargins(PAD, PAD, PAD, PAD)
+    frame_lo.setContentsMargins(*margins)
     return frame
+
+
+def align_grid_columns(sections, stretches: tuple[int, ...] = ()) -> None:
+    """Match column minimum widths and stretches across separate section grids."""
+    col_count = max(max((_layout(s).columnCount() for s in sections), default=0), len(stretches))
+    col_widths = [0] * col_count
+    for section in sections:
+        lo = _layout(section)
+        for row in range(lo.rowCount()):
+            for col in range(col_count):
+                item = lo.itemAtPosition(row, col)
+                if item is not None and (w := item.widget()) is not None:
+                    col_widths[col] = max(col_widths[col], w.minimumWidth(), w.sizeHint().width())
+    for section in sections:
+        lo = _layout(section)
+        for col in range(col_count):
+            lo.setColumnMinimumWidth(col, col_widths[col])
+            if col < len(stretches):
+                lo.setColumnStretch(col, stretches[col])
+            if not any(lo.itemAtPosition(row, col) is not None for row in range(lo.rowCount())):
+                lo.addItem(QSpacerItem(0, 0), 0, col)
 
 
 def inline_frame(parent: QWidget, row: int, col: int, columnspan: int = 1) -> QWidget:

@@ -15,13 +15,11 @@ from torch import Tensor
 class ModelSetupDiffusionLossMixin(metaclass=ABCMeta):
     __coefficients: DiffusionScheduleCoefficients | None
     __alphas_cumprod_fun: Callable[[Tensor, int], Tensor] | None
-    __sigmas: Tensor | None
 
     def __init__(self):
         super().__init__()
         self.__coefficients = None
         self.__alphas_cumprod_fun = None
-        self.__sigmas = None
 
     def __log_cosh_loss(
             self,
@@ -252,13 +250,6 @@ class ModelSetupDiffusionLossMixin(metaclass=ABCMeta):
             snr += 1.0
         return (1.0 + snr) ** -gamma
 
-    def __sigma_loss_weight(
-        self,
-        timesteps: Tensor,
-        device: torch.device,
-    ) -> Tensor:
-        return self.__sigmas[timesteps].to(device=device)
-
     def _diffusion_losses(
             self,
             batch: dict,
@@ -309,14 +300,8 @@ class ModelSetupDiffusionLossMixin(metaclass=ABCMeta):
             batch: dict,
             data: dict,
             config: TrainConfig,
-            train_device: torch.device,
-            sigmas: Tensor | None = None,
     ) -> Tensor:
         loss_weight = batch['loss_weight']
-        if self.__sigmas is None and sigmas is not None:
-            num_timesteps = sigmas.shape[0]
-            all_timesteps = torch.arange(start=1, end=num_timesteps + 1, step=1, dtype=torch.int32, device=train_device)
-            self.__sigmas = all_timesteps / num_timesteps
 
         if data['loss_type'] == 'target':
             # TODO: don't disable masked loss functions when has_conditioning_image_input is true.
@@ -336,7 +321,7 @@ class ModelSetupDiffusionLossMixin(metaclass=ABCMeta):
                 case LossWeight.CONSTANT:
                     pass
                 case LossWeight.SIGMA:
-                    losses *= self.__sigma_loss_weight(data['timestep'], losses.device)
+                    losses *= data['timestep'].to(device=losses.device, dtype=losses.dtype)
                 case _:
                     raise NotImplementedError(f"Loss weight function {config.loss_weight_fn} not implemented for flow matching models")
 

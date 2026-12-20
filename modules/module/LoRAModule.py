@@ -714,8 +714,10 @@ class OFTModule(PeftBase):
             rotated_x = self.oft_R(x)
             return self.orig_forward(rotated_x, *args, **kwargs)
 
-        scaling_factor = 2 * math.sqrt(self.oft_R.block_size - 1) if self.oft_scaled else 1
-        effective_weight = self.oft_R.weight / scaling_factor
+        # TODO check if still necessary on pytorch update after 2.15
+        effective_weight = (
+            self.oft_R.weight / (2 * math.sqrt(self.oft_R.block_size - 1)) if self.oft_scaled else self.oft_R.weight
+        )
 
         # For Conv2d, we must rotate the weights, not the input, to preserve spatial information.
         orth_rotate = self.oft_R._cayley_batch(
@@ -724,7 +726,7 @@ class OFTModule(PeftBase):
         orth_rotate = self.oft_R.dropout(orth_rotate)
 
         if self.block_share:
-            orth_rotate = orth_rotate.repeat(self.rank, 1, 1)
+            orth_rotate = orth_rotate.expand(self.rank, -1, -1)
 
         weight = self.orig_module.weight
         weight_reshaped = weight.reshape(weight.shape[0], self.rank, self.oft_block_size)

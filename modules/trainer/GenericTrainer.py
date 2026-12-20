@@ -65,22 +65,26 @@ class GenericTrainer(BaseTrainer):
 
     parameters: list[Parameter]
 
-    tensorboard: SummaryWriter
+    tensorboard: SummaryWriter | None
 
     grad_hook_handles: list[RemovableHandle]
 
-    def __init__(self, config: TrainConfig, callbacks: TrainCallbacks, commands: TrainCommands):
+    def __init__(
+        self,
+        config: TrainConfig,
+        callbacks: TrainCallbacks,
+        commands: TrainCommands,
+    ):
         super().__init__(config, callbacks, commands)
         # torch._dynamo.config overrides are thread-local, so init_compile() must be called in the training thread/process.
         reset_compile()
         init_compile()
 
+        self.tensorboard = None
         if multi.is_master():
             tensorboard_log_dir = os.path.join(config.workspace_dir, "tensorboard")
             os.makedirs(Path(tensorboard_log_dir).absolute(), exist_ok=True)
             self.tensorboard = SummaryWriter(os.path.join(tensorboard_log_dir, config.run_name))
-            if config.tensorboard and not config.tensorboard_always_on:
-                super()._start_tensorboard()
 
         self.model = None
         self.one_step_trained = False
@@ -119,9 +123,7 @@ class GenericTrainer(BaseTrainer):
                 elif self.config.training_method == TrainingMethod.EMBEDDING:
                     model_names.embedding.model_name = last_backup_path
                 else:  # fine-tunes
-                    model_names.base_model = last_backup_path
-                    # drop submodule overrides so the backup is loaded in full
-                    model_names.clear_overrides()
+                    model_names.backup = last_backup_path
 
                 print(f"Continuing training from backup '{last_backup_path}'...")
             else:
@@ -286,7 +288,7 @@ class GenericTrainer(BaseTrainer):
                     else:
                         if self.config.samples_to_tensorboard and sampler_output.file_type == FileType.IMAGE:
                             self.tensorboard.add_image(
-                                f"sample{str(i)} - {prompt_label}", pil_to_tensor(sampler_output.data),
+                                f"sample{str(i)} - {prompt_label}{folder_postfix}", pil_to_tensor(sampler_output.data),
                                 train_progress.global_step
                             )
                         self.callbacks.on_sample_default(sampler_output)
@@ -926,45 +928,44 @@ class GenericTrainer(BaseTrainer):
         report_loss(*accum_loss_exchange.drain())
 
     def end(self):
-        if self.one_step_trained:
-            self.model.evict()
+        try:
+            if self.one_step_trained:
+                self.model.evict()
 
-            if self.config.backup_before_save and multi.is_master():
-                self.__backup(self.model.train_progress)
+                if self.config.backup_before_save and multi.is_master():
+                    self.__backup(self.model.train_progress)
 
-            # Special case for schedule-free optimizers.
-            if self.config.optimizer.optimizer.is_schedule_free:
-                torch.clear_autocast_cache()
-                self.model.optimizer.eval()
+                # Special case for schedule-free optimizers.
+                if self.config.optimizer.optimizer.is_schedule_free:
+                    torch.clear_autocast_cache()
+                    self.model.optimizer.eval()
 
+                if multi.is_master():
+                    self.callbacks.on_update_status("Saving the final model")
+
+                    if self.model.ema:
+                        self.model.ema.copy_ema_to(self.parameters, store_temp=False)
+                    save_path = get_output_model_destination(
+                        self.config.final_output_dir,
+                        self.config.run_name,
+                        self.config.output_model_format,
+                    )
+                    print("Saving " + save_path)
+
+                    self.model_saver.save(
+                        model=self.model,
+                        model_type=self.config.model_type,
+                        output_model_format=self.config.output_model_format,
+                        output_model_destination=save_path,
+                        dtype=self.config.output_dtype.torch_dtype()
+                    )
+
+            if self.model is not None:
+                self.model.evict()
+        finally:
             if multi.is_master():
-                self.callbacks.on_update_status("Saving the final model")
+                if self.tensorboard is not None:
+                    self.tensorboard.close()
 
-                if self.model.ema:
-                    self.model.ema.copy_ema_to(self.parameters, store_temp=False)
-                save_path = get_output_model_destination(
-                    self.config.final_output_dir,
-                    self.config.run_name,
-                    self.config.output_model_format,
-                )
-                print("Saving " + save_path)
-
-                self.model_saver.save(
-                    model=self.model,
-                    model_type=self.config.model_type,
-                    output_model_format=self.config.output_model_format,
-                    output_model_destination=save_path,
-                    dtype=self.config.output_dtype.torch_dtype()
-                )
-
-        if self.model is not None:
-            self.model.evict()
-
-        if multi.is_master():
-            self.tensorboard.close()
-
-            if self.config.tensorboard and not self.config.tensorboard_always_on:
-                super()._stop_tensorboard()
-
-        for handle in self.grad_hook_handles:
-            handle.remove()
+            for handle in self.grad_hook_handles:
+                handle.remove()

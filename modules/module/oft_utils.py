@@ -29,7 +29,7 @@ class MultiplicativeDropoutLayer(nn.Module):
             # This 'stochastic_mask' has 1s for blocks to keep, and 0s for blocks to replace with Identity.
             stochastic_mask = torch.empty(D, 1, 1, device=x.device, dtype=x.dtype).bernoulli_(p=keep_prob)
 
-            eye_matrix = torch.eye(H, device=x.device, dtype=x.dtype).repeat(D, 1, 1)
+            eye_matrix = torch.eye(H, device=x.device, dtype=x.dtype).unsqueeze(0)
 
             x = stochastic_mask * x + (1 - stochastic_mask) * eye_matrix
 
@@ -143,14 +143,14 @@ class OFTRotationModule(nn.Module):
             Q_skew = Q_skew * (max_norm / torch.clamp(sigma, min=max_norm))
 
         if use_matrix_exp:
-            eye_matrix = torch.eye(block_size, device=Q.device, dtype=Q.dtype).repeat(b, 1, 1)
+            eye_matrix = torch.eye(block_size, device=Q.device, dtype=Q.dtype).unsqueeze(0)
             Q_squared = torch.bmm(Q_skew, Q_skew)
             c = 4.0 - 2.0 * math.sqrt(2.0)
             d = 6.0 - 4.0 * math.sqrt(2.0)
             inner = eye_matrix * 2.0 + Q_skew * c + Q_squared * d
             R = eye_matrix + Q_skew * 2.0 + torch.bmm(Q_squared, inner)
         elif use_cayley_neumann:
-            eye_matrix = torch.eye(block_size, device=Q.device, dtype=Q.dtype).repeat(b, 1, 1)
+            eye_matrix = torch.eye(block_size, device=Q.device, dtype=Q.dtype).unsqueeze(0)
             Q_squared = torch.bmm(Q_skew, Q_skew)
             # inner = 2I + 2Q + Q^2
             inner = eye_matrix * 2.0 + Q_skew * 2.0 + Q_squared
@@ -173,8 +173,13 @@ class OFTRotationModule(nn.Module):
 
         orig_shape = x.shape
 
-        scaling_factor = 2 * math.sqrt(self.block_size - 1) if self.oft_scaled else 1
-        effective_weight = self.weight / scaling_factor
+        # Avoid `self.weight / 1` when unscaled: PyTorch 2.15's remove_no_ops pass folds
+        # scalar `/ 1` onto the weight placeholder and copies activation-checkpointing
+        # `recompute` metadata onto it, breaking backward partitioning.
+        # TODO check if still necessary on pytorch update after 2.15
+        effective_weight = (
+            self.weight / (2 * math.sqrt(self.block_size - 1)) if self.oft_scaled else self.weight
+        )
 
         orth_rotate = self._cayley_batch(
             effective_weight, self.block_size, self.use_cayley_neumann, self.use_matrix_exp
@@ -189,7 +194,7 @@ class OFTRotationModule(nn.Module):
         orth_rotate = orth_rotate.to(x_reshaped.dtype)
 
         if self.block_share:
-            orth_rotate = orth_rotate.repeat(rank, 1, 1)
+            orth_rotate = orth_rotate.expand(rank, -1, -1)
             x_rotated_reshaped = torch.einsum("...rk,rkc->...rc", x_reshaped, orth_rotate)
         else:
             x_rotated_reshaped = torch.einsum("...rk,rkc->...rc", x_reshaped, orth_rotate)

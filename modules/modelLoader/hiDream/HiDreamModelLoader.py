@@ -140,7 +140,7 @@ class HiDreamModelLoader(
             model.text_encoder_3 = None
 
         if include_text_encoder_4:
-            if text_encoder_4_model_name:
+            if text_encoder_4_model_name and not self._has_backup_subfolder("text_encoder_4"):
                 # override repo holds text_encoder_4 at its root, not in a base-model subfolder, so it bypasses
                 # _load_text_encoder (which always loads from a base-repo subfolder) and loads directly.
                 model.text_encoder_4, model.materialize_fn["text_encoder_4"] = self._load_transformers_sub_module(
