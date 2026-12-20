@@ -641,6 +641,8 @@ class TrainView(BaseTrainUIView, QMainWindow, metaclass=QtABCMeta):
         if self.lora_tab:
             self.lora_tab.refresh_ui()
         if self.sampling_tab:
+            if not self.ui_state.updating:
+                self.sampling_tab.apply_model_type_cfg()
             self.sampling_tab.refresh_ui()
         self._update_additional_embeddings_tab(model_type)
 
@@ -675,11 +677,14 @@ class TrainView(BaseTrainUIView, QMainWindow, metaclass=QtABCMeta):
             self.tabview.addTab(tab_page, 'embedding')
             self._tab_widgets['embedding'] = tab_page
 
-    def load_preset(self):
+    def load_preset(self, is_built_in_preset: bool = False):
         if self.general_tab:
             self.general_tab.refresh_availability()
         if self.additional_embeddings_tab:
             self.additional_embeddings_tab.refresh_ui()
+        if is_built_in_preset and self.sampling_tab:
+            self.sampling_tab.apply_model_type_cfg()
+            self.sampling_tab.refresh_ui()
         self.controller.tensorboard.sync(self.controller.train_config)
 
     def _set_training_button_style(self, mode: str):
