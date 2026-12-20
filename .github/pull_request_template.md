@@ -15,6 +15,7 @@ Describe what you actually did, not what you "would do".
 -->
 
 - [ ] `pre-commit run --all-files` passes
+- [ ] `pixi lock --check` passes
 - [ ] Launched the affected UI or script and exercised the change
 - [ ] Tested with at least one real preset / config when relevant (note which: ____)
 
