@@ -28,10 +28,8 @@ class MainWindowSettings:
         if index < 0 or not self.tabs.isTabVisible(index) or not self.tabs.isTabEnabled(index):
             page = self.tab_widgets["general"]
         self.tabs.setCurrentWidget(page)
-        # Startup tab construction/restoration must not overwrite the saved tab.
-        self.tabs.currentChanged.connect(self.save_last_tab)
 
-    def save_last_tab(self, _index: int = -1):
+    def save_last_tab(self):
         index = self.tabs.currentIndex()
         if index < 0 or not self.tabs.isTabVisible(index):
             return
