@@ -127,40 +127,56 @@ class TrainUIController:
 
     def open_sampling_tool(self, parent, view_cls):
         if self.sample_window is not None:
-            parent.show_window(self.sample_window)  # re-focus the one already open
-            return
+            if not self.sample_window.controller.use_external_model:
+                parent.show_window(self.sample_window)  # re-focus the one already open
+                return
+            stale_window = self.sample_window
+            self.sample_window = None
+            stale_window.close()
         if not self.training_callbacks and not self.training_commands:
             controller = SampleWindowController(
                 self.train_config,
                 use_external_model=False,
             )
-            self.sample_window = view_cls(parent, controller)
-            parent.show_window(self.sample_window)
+            window = view_cls(parent, controller)
+            self.sample_window = window
+            parent.show_window(window)
             def on_closed():
-                self.sample_window = None
-                torch_gc()
-            parent.connect_window_closed(self.sample_window, on_closed)
+                if self.sample_window is window:
+                    self.sample_window = None
+            parent.connect_window_closed(window, on_closed)
 
     def open_manual_sample_window(self, parent, view_cls):
-        if self.sample_window is not None:
-            parent.show_window(self.sample_window)  # re-focus the one already open
-            return
         training_callbacks = self.training_callbacks
         training_commands = self.training_commands
 
-        if training_callbacks and training_commands:
+        if self.sample_window is not None:
+            if (
+                self.sample_window.controller.use_external_model
+                and self.sample_window.controller.commands is training_commands
+            ):
+                parent.show_window(self.sample_window)  # re-focus the one already open
+                return
+            stale_window = self.sample_window
+            self.sample_window = None
+            stale_window.close()
+
+        if training_callbacks and training_commands and not training_commands.get_stop_command():
             controller = SampleWindowController(
                 self.train_config,
                 use_external_model=True,
                 callbacks=training_callbacks,
                 commands=training_commands,
             )
-            self.sample_window = view_cls(parent, controller)
-            parent.show_window(self.sample_window)
+            window = view_cls(parent, controller)
+            self.sample_window = window
+            parent.show_window(window)
             def on_closed():
-                self.sample_window = None
+                if self.sample_window is window:
+                    self.sample_window = None
                 training_callbacks.set_on_sample_custom()
-            parent.connect_window_closed(self.sample_window, on_closed)
+                training_callbacks.set_on_update_sample_custom_progress()
+            parent.connect_window_closed(window, on_closed)
 
     def sample_now(self):
         train_commands = self.training_commands
@@ -206,11 +222,6 @@ class TrainUIController:
     def __training_thread_function_impl(self):
         error_caught = False
         error_message = "Error: check the console for details"
-
-        self.training_callbacks = TrainCallbacks(
-            on_update_train_progress=self.on_update_train_progress,
-            on_update_status=self.on_update_status,
-        )
 
         trainer = None
         try:
@@ -262,13 +273,14 @@ class TrainUIController:
         finally:
             self.tensorboard.end_training(self.train_config, failed=error_caught)
 
-        # clear gpu memory
-        del trainer
+            # clear gpu memory
+            del trainer
 
-        self.training_thread = None
-        self.training_commands = None
-        torch.clear_autocast_cache()
-        torch_gc()
+            self.training_thread = None
+            self.training_commands = None
+            self.training_callbacks = None
+            torch.clear_autocast_cache()
+            torch_gc()
 
         # after trainer.end() + torch_gc: quantifies the reserved-but-unallocated that persists through unload
         if self.train_config.debug_mode or os.environ.get("OT_DEBUG_PROFILES") == "1":
@@ -307,6 +319,10 @@ class TrainUIController:
             self.view.save_default()
             self.view.on_training_started()
 
+            self.training_callbacks = TrainCallbacks(
+                on_update_train_progress=self.on_update_train_progress,
+                on_update_status=self.on_update_status,
+            )
             self.training_commands = TrainCommands()
             torch_gc()
 

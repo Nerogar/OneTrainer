@@ -406,6 +406,8 @@ class TrainView(BaseTrainUIView, QMainWindow, metaclass=QtABCMeta):
         self.controller.sync_run_name(is_new_invocation=True)
         self.eta_label.setText("")
         self._set_training_button_style("idle")
+        if self.controller.sample_window is not None and self.controller.sample_window.controller.use_external_model:
+            self.controller.sample_window.on_training_stopped()
 
     def on_training_stopping(self):
         self._set_training_button_style("stopping")
@@ -478,7 +480,11 @@ class TrainView(BaseTrainUIView, QMainWindow, metaclass=QtABCMeta):
         window.exec()
 
     def show_window(self, window):
+        if window.isMinimized():
+            window.showNormal()
         window.show()
+        window.raise_()
+        window.activateWindow()
 
     def connect_window_closed(self, window, callback):
         window.finished.connect(lambda _: callback())

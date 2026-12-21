@@ -69,11 +69,15 @@ class BaseSampleFrameView:
 
             # seed
             self.components.label(bottom_frame, 2, 0, "seed:")
-            self.components.entry(bottom_frame, 2, 1, ui_state, "seed")
+            seed_entry = self.components.entry(bottom_frame, 2, 1, ui_state, "seed")
 
             # random seed
+            def update_seed_enabled():
+                self.components.set_widget_enabled(seed_entry, not bool(ui_state.get_var("random_seed").get()))
+
             self.components.label(bottom_frame, 2, 2, "random seed:")
-            self.components.switch(bottom_frame, 2, 3, ui_state, "random_seed")
+            self.components.switch(bottom_frame, 2, 3, ui_state, "random_seed", command=update_seed_enabled)
+            update_seed_enabled()
 
             # cfg scale
             self.components.label(bottom_frame, 3, 0, "cfg scale:")
