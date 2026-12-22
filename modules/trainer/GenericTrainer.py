@@ -58,7 +58,6 @@ class GenericTrainer(BaseTrainer):
     model_saver: BaseModelSaver
     model_sampler: BaseModelSampler
     model: BaseModel | None
-    validation_data_loader: BaseDataLoader
 
     previous_sample_time: float
     sample_queue: list[Callable]
@@ -172,11 +171,6 @@ class GenericTrainer(BaseTrainer):
         self.sample_queue = []
 
         self.parameters = self.model.parameters.parameters()
-
-        if self.config.validation:
-            self.validation_data_loader = self.create_data_loader(
-                self.model, self.model_setup, self.model.train_progress, is_validation=True
-            )
 
     def __save_config_to_workspace(self):
         path = path_util.canonical_join(self.config.workspace_dir, "config")
@@ -393,8 +387,14 @@ class GenericTrainer(BaseTrainer):
 
     def __validate(self, train_progress: TrainProgress):
         if self.__needs_validate(train_progress):
-            self.validation_data_loader.get_data_set().start_next_epoch()
-            current_epoch_length_validation = self.validation_data_loader.get_data_set().approximate_length()
+            # A new data loader for each validation, so that each one sees the same samples and variations,
+            # independent of earlier validations and of resuming from a backup.
+            validation_data_loader = self.create_data_loader(
+                self.model, self.model_setup, train_progress, is_validation=True
+            )
+
+            validation_data_loader.get_data_set().start_next_epoch()
+            current_epoch_length_validation = validation_data_loader.get_data_set().approximate_length()
 
             if current_epoch_length_validation == 0:
                 return
@@ -405,7 +405,7 @@ class GenericTrainer(BaseTrainer):
             torch_gc()
 
             step_tqdm_validation = tqdm(
-                self.validation_data_loader.get_data_loader(),
+                validation_data_loader.get_data_loader(),
                 desc="validation_step",
                 total=current_epoch_length_validation)
 

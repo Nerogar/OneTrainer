@@ -63,8 +63,11 @@ class DataLoaderMgdsMixin(metaclass=ABCMeta):
             definition,
             batch_size=config.batch_size, #local batch size
             state=PipelineState(config.dataloader_threads),
-            initial_epoch=train_progress.epoch,
-            initial_epoch_sample=train_progress.epoch_sample,
+            # A validation data loader always starts at the beginning of epoch 0, independent of the training
+            # progress: GenericTrainer creates a new one for each validation, so all validations evaluate the
+            # whole validation set with the same variations.
+            initial_epoch=0 if is_validation else train_progress.epoch,
+            initial_epoch_sample=0 if is_validation else train_progress.epoch_sample,
         )
 
         return ds
