@@ -148,21 +148,18 @@ class BaseTrainUIView(ABC):
         self.eta_label = self.components.label(status_frame, 1, 0, "", pad=0)
 
         self.export_button = self.components.button(frame, 0, 3, "Export", self.export_training,
-                                             padx=5, pady=(15, 0), sticky="vew",
+                                             width=60, padx=5, pady=(15, 0),
                                              tooltip="Export the current configuration as a script to run without a UI")
-        self.export_button.setProperty("compactButton", True)
 
-        debug_button = self.components.button(frame, 0, 4, "Debug", self.generate_debug_package,
-                                             padx=(5, 25), pady=(15, 0), sticky="vew",
-                                             tooltip="Generate a zip file with config.json, debug_report.log and settings diff, use this to report bugs or issues")
-        debug_button.setProperty("compactButton", True)
+        self.components.button(frame, 0, 4, "Debug", self.generate_debug_package,
+                                           width=60, padx=(5, 25), pady=(15, 0),
+                                           tooltip="Generate a zip file with config.json, debug_report.log and settings diff, use this to report bugs or issues")
 
-        tensorboard_button = self.components.button(frame, 0, 6, "Tensorboard", self.open_tensorboard,
-                                                   width=100, padx=(0, 5), pady=(15, 0), sticky="vew")
-        tensorboard_button.setObjectName("tensorboardButton")
+        self.components.button(frame, 0, 5, "Tensorboard", self.open_tensorboard,
+                                           width=100, padx=(0, 5), pady=(15, 0))
 
-        self.training_button = self.components.button(frame, 0, 7, "Start Training", self.start_training,
-                                                 padx=(5, 20), pady=(15, 0), sticky="vew")
+        self.training_button = self.components.button(frame, 0, 6, "Start Training", self.start_training,
+                                                 padx=(5, 20), pady=(15, 0))
 
 
     def build_data_tab_content(self, frame, controller, ui_state):
@@ -500,7 +497,6 @@ class TrainView(BaseTrainUIView, QMainWindow, metaclass=QtABCMeta):
         lo = QGridLayout(frame)
         lo.setColumnStretch(0, 1)
         lo.setColumnStretch(2, 2)
-        lo.setColumnMinimumWidth(5, 10)
 
         status_frame = QWidget(frame)
         status_lo = QGridLayout(status_frame)
@@ -508,7 +504,6 @@ class TrainView(BaseTrainUIView, QMainWindow, metaclass=QtABCMeta):
         lo.addWidget(status_frame, 0, 1)
 
         self.build_bottom_bar_content(frame, status_frame, self.controller, self.ui_state)
-        self.training_button.setObjectName("trainingButton")
         self._set_training_button_style("idle")
         return frame
 

@@ -147,6 +147,35 @@ class BaseModelTabView:
         include_compressed = model_type.supports_compression()
 
         row = 0
+
+        def part_dtype(part, name, *, a8=False, gguf=False, tooltip=None):
+            nonlocal row
+            choices = self._create_dtype_options(include_a8=a8, include_gguf=gguf, include_compressed=include_compressed)
+            self.components.labeled_field(frame, ui_state, row, self.components.options_kv, f"{part}.weight_dtype",
+                                          f"{name} Data Type", tooltip or f"The {name.lower()} weight data type",
+                                          values=choices)
+            row += 1
+
+        denoiser = model_type.denoising_model_part()
+        denoiser_name = denoiser.title()
+
+        # The denoiser's data type, fallback type and the quantization settings all describe how the one
+        # denoising component is quantized -- the layer filter picks the layers the dtype is applied to,
+        # the fallback covers the rest -- so they form a single data-type group.
+        self.components.header_label(frame, row, 0, f"{denoiser_name} Data Types", colspan=2)
+        row += 1
+
+        if denoiser == "prior":
+            part_dtype(denoiser, denoiser_name)
+        else:
+            transformer = denoiser == "transformer"
+            part_dtype(denoiser, denoiser_name, a8=True, gguf=transformer)
+            self.components.labeled_field(frame, ui_state, row, self.components.options_kv, "quantization.fallback_dtype",
+                                          "Fallback Data Type", "The weight data type used for layers excluded by the "
+                                          "quantization layer filter. Can itself be a quantized type.",
+                                          values=self._create_dtype_options(include_a8=True, include_compressed=include_compressed))
+            row += 1
+
         self.components.layer_filter_entry(frame, row, 0, ui_state,
             preset_var_name="quantization.layer_filter_preset", presets=controller.get_presets(),
             preset_label="Quantization Layer Filter",
@@ -159,31 +188,6 @@ class BaseModelTabView:
         )
         row += 1
 
-        self.components.label(frame, row, 0, "Compile",
-                              tooltip="Uses torch.compile and Triton to significantly speed up training. Only applies to transformer/unet. Disable in case of compatibility issues.")
-        self.components.switch(frame, row, 1, ui_state, "compile")
-        row += 1
-
-        def part_dtype(part, name, *, a8=False, gguf=False, tooltip=None):
-            nonlocal row
-            choices = self._create_dtype_options(include_a8=a8, include_gguf=gguf, include_compressed=include_compressed)
-            self.components.labeled_field(frame, ui_state, row, self.components.options_kv, f"{part}.weight_dtype",
-                                          f"{name} Data Type", tooltip or f"The {name.lower()} weight data type",
-                                          values=choices)
-            row += 1
-
-        denoiser = model_type.denoising_model_part()
-        if denoiser == "prior":
-            part_dtype(denoiser, "Prior")
-        else:
-            transformer = denoiser == "transformer"
-            part_dtype(denoiser, "Transformer" if transformer else "UNet", a8=True, gguf=transformer)
-            self.components.labeled_field(frame, ui_state, row, self.components.options_kv, "quantization.fallback_dtype",
-                                          "Fallback Data Type", "The weight data type used for layers excluded by the "
-                                          "quantization layer filter. Can itself be a quantized type.",
-                                          values=self._create_dtype_options(include_a8=True, include_compressed=include_compressed))
-            row += 1
-
         self.components.label(frame, row, 0, "SVDQuant",
                               tooltip="What datatype to use for SVDQuant weights decomposition.")
         self.components.options_kv(frame, row, 1, [
@@ -193,6 +197,11 @@ class BaseModelTabView:
 
         self.components.label(frame, row, 0, "SVDQuant Rank", tooltip="Rank for SVDQuant weights decomposition")
         self.components.entry(frame, row, 1, ui_state, "quantization.svd_rank", max_width=5)
+        row += 1
+
+        # The remaining components' data types follow under their own heading.
+        self.components.header_label(frame, row, 0, "Other Data Types", colspan=2,
+                                     top_spacing=pyside6_components.PAD)
         row += 1
 
         encoders = model_type.text_encoder_parts()
@@ -251,7 +260,7 @@ class ModelTabView(BaseModelTabView, QWidget):
 
         source = self.components.form_section(left, 0, 0, "Model Source")
         output = self.components.form_section(left, 1, 0, "Output")
-        precision = self.components.form_section(frame, 0, 1, "Precision & Performance")
+        precision = self.components.form_section(frame, 0, 1, None)
         self._build_model_source(source, self.controller, self.ui_state)
         self._build_output(output, self.controller, self.ui_state)
         self._build_precision(precision, self.controller, self.ui_state)

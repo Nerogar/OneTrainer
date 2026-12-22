@@ -1,7 +1,6 @@
 from math import ceil
 
 from PySide6.QtCore import QEvent, Qt, Signal
-from PySide6.QtGui import QTextLayout, QTextOption
 from PySide6.QtWidgets import (
     QPlainTextEdit,
     QScrollArea,
@@ -127,83 +126,3 @@ class QtTextBox(QPlainTextEdit):
     def focusOutEvent(self, event):
         super().focusOutEvent(event)
         self.editingFinished.emit()
-
-
-class QtTextPreview(QtTextBox):
-    """Display the beginning of a prompt without editing or scrolling its text."""
-
-    clicked = Signal()
-
-    def __init__(self, parent, *, lines: int = 2, clickable: bool = False):
-        self._full_text = ""
-        self._clickable = clickable
-        self._pressed = False
-        super().__init__(parent, lines=lines)
-        self.setProperty("textPreview", True)
-        self.setReadOnly(True)
-        self.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
-        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
-        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        if clickable:
-            self.viewport().setCursor(Qt.CursorShape.PointingHandCursor)
-
-    def setText(self, text: str):
-        self._full_text = text
-        self.setAccessibleDescription(text)
-        self._update_preview()
-
-    def _update_preview(self):
-        width = max(1, self.viewport().width() - 2 * self.document().documentMargin() - 1)
-        # QTextLayout uses a line separator for explicit breaks within a paragraph.
-        text = self._full_text.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\u2028")
-        utf16_text = text.encode("utf-16-le")
-        layout = QTextLayout(text, self.font())
-        option = QTextOption()
-        option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
-        layout.setTextOption(option)
-        layout.beginLayout()
-        lines = []
-        for _ in range(self._lines):
-            line = layout.createLine()
-            if not line.isValid():
-                break
-            line.setLineWidth(width)
-            # Qt counts UTF-16 code units, including two units for emoji.
-            start = 2 * line.textStart()
-            end = start + 2 * line.textLength()
-            lines.append(utf16_text[start:end].decode("utf-16-le").rstrip())
-        truncated = layout.createLine().isValid()
-        layout.endLayout()
-        if truncated:
-            lines[-1] = self.fontMetrics().elidedText(lines[-1] + "…", Qt.TextElideMode.ElideRight, int(width))
-        self.setPlainText("\n".join(lines))
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        self._update_preview()
-
-    def changeEvent(self, event):
-        super().changeEvent(event)
-        if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange) and hasattr(self, "_lines"):
-            self._update_preview()
-
-    def mousePressEvent(self, event):
-        if self._clickable and self.isEnabled() and event.button() == Qt.MouseButton.LeftButton:
-            self._pressed = True
-            event.accept()
-            return
-        super().mousePressEvent(event)
-
-    def mouseReleaseEvent(self, event):
-        if self._pressed and event.button() == Qt.MouseButton.LeftButton:
-            self._pressed = False
-            if self.isEnabled() and self.viewport().rect().contains(event.position().toPoint()):
-                self.clicked.emit()
-            event.accept()
-            return
-        super().mouseReleaseEvent(event)
-
-    def wheelEvent(self, event):
-        # Let the surrounding sample list scroll instead.
-        event.ignore()
