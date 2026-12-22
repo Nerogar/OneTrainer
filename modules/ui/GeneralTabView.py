@@ -77,7 +77,7 @@ class BaseGeneralTabView:
               unit_var_name="validate_after_unit")
 
         validation_timesteps_tooltip = (
-            "Comma-separated validation timesteps from 0 to 999 (for example, 100,499,900). "
+            "Comma-separated validation timesteps from 0 to 1000 (for example, 100,500,900). "
             "Higher values test noisier images; lower values test finer details. "
             "Each distinct timestep gets a separate graph. VAE validation runs once without timesteps."
         )

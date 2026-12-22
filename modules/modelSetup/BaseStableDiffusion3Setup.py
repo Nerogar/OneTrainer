@@ -266,7 +266,7 @@ class BaseStableDiffusion3Setup(
                 config,
             )
 
-            scaled_noisy_latent_image, sigma = self._add_noise_continuous(
+            scaled_noisy_latent_image = self._add_noise_continuous(
                 scaled_latent_image,
                 latent_noise,
                 timestep,
@@ -281,7 +281,7 @@ class BaseStableDiffusion3Setup(
 
             predicted_flow = model.transformer(
                 hidden_states=latent_input.to(dtype=model.train_dtype.torch_dtype()),
-                timestep=sigma.flatten() * model.noise_scheduler.config['num_train_timesteps'],
+                timestep=timestep,
                 encoder_hidden_states=text_encoder_output.to(dtype=model.train_dtype.torch_dtype()),
                 pooled_projections=pooled_text_encoder_output.to(dtype=model.train_dtype.torch_dtype()),
                 return_dict=True
@@ -297,7 +297,8 @@ class BaseStableDiffusion3Setup(
 
             if config.debug_mode:
                 with torch.no_grad():
-                    predicted_scaled_latent_image = scaled_noisy_latent_image - predicted_flow * sigma
+                    predicted_scaled_latent_image = self._predicted_scaled_latent_image(
+                        scaled_noisy_latent_image, predicted_flow, timestep)
                     self._save_tokens("7-prompt", batch['tokens_1'], model.tokenizer_1, config, train_progress)
                     self._save_latent("1-noise", latent_noise, config, train_progress)
                     self._save_latent("2-noisy_image", scaled_noisy_latent_image, config, train_progress)

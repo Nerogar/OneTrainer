@@ -103,7 +103,7 @@ class BaseIdeogramSetup(
                 shift=shift if config.dynamic_timestep_shifting else config.timestep_shift,
             )
 
-            scaled_noisy_latent_image, sigma = self._add_noise_continuous(
+            scaled_noisy_latent_image = self._add_noise_continuous(
                 scaled_latent_image,
                 latent_noise,
                 timestep,
@@ -126,8 +126,8 @@ class BaseIdeogramSetup(
             hidden_states = torch.cat([text_z_padding, scaled_noisy_latent_image], dim=1).to(dtype)
 
             # the transformer's timestep is flow-matching time in [0, 1] (0 = noise, 1 = data), not the discrete index;
-            # sigma is the noise fraction from _add_noise_continuous, so model time = 1 - sigma (matches the sampler).
-            model_time = (1.0 - sigma).reshape(batch_size)
+            # sigma is timestep / 1000, so model time = 1 - sigma (matches the sampler).
+            model_time = 1.0 - timestep / 1000
 
             predicted = model.transformer(
                 hidden_states=hidden_states,
@@ -152,7 +152,8 @@ class BaseIdeogramSetup(
 
             if config.debug_mode:
                 with torch.no_grad():
-                    predicted_scaled_latent_image = scaled_noisy_latent_image + predicted_flow * sigma
+                    predicted_scaled_latent_image = self._predicted_scaled_latent_image(
+                        scaled_noisy_latent_image, -predicted_flow, timestep)
                     self._save_tokens('7-prompt', batch['tokens'], model.tokenizer, config, train_progress)
                     self._save_latent('1-noise', model.unpatchify_latents(latent_noise, grid_h, grid_w), config, train_progress)
                     self._save_latent('2-noisy_image', model.unpatchify_latents(scaled_noisy_latent_image, grid_h, grid_w), config, train_progress)

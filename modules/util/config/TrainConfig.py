@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import re
 import uuid
@@ -47,9 +48,9 @@ def parse_validation_timesteps(value: str) -> list[int]:
     try:
         timesteps = [int(part.strip()) for part in value.split(',')]
     except ValueError as e:
-        raise ValueError("Enter comma-separated whole numbers between 0 and 999 (for example, 100,499,900)") from e
-    if any(timestep < 0 or timestep > 999 for timestep in timesteps):
-        raise ValueError("Validation timesteps must be between 0 and 999")
+        raise ValueError("Enter comma-separated whole numbers between 0 and 1000 (for example, 100,500,900)") from e
+    if any(timestep < 0 or timestep > 1000 for timestep in timesteps):
+        raise ValueError("Validation timesteps must be between 0 and 1000")
     return list(dict.fromkeys(timesteps))
 
 
@@ -590,8 +591,10 @@ class TrainConfig(BaseConfig):
     min_noising_strength: float
     max_noising_strength: float
 
-    noising_weight: float
-    noising_bias: float
+    timestep_logit_normal_std: float
+    timestep_beta_alpha: float
+    timestep_beta_beta: float
+    timestep_parabola_curvature: float
 
     timestep_shift: float
     dynamic_timestep_shifting: bool
@@ -720,7 +723,7 @@ class TrainConfig(BaseConfig):
     def __init__(self, data: list[(str, Any, type, bool)]):
         super().__init__(
             data,
-            config_version=14,
+            config_version=15,
             config_migrations={
                 0: self.__migration_0,
                 1: self.__migration_1,
@@ -736,6 +739,7 @@ class TrainConfig(BaseConfig):
                 11: self.__migration_11,
                 12: self.__migration_12,
                 13: self.__migration_13,
+                14: self.__migration_14,
             }
         )
 
@@ -885,7 +889,7 @@ class TrainConfig(BaseConfig):
         noising_bias = migrated_data.pop("noising_bias", 0.5)
 
         if noising_weight != 0:
-            migrated_data["timestep_distribution"] = TimestepDistribution.SIGMOID
+            migrated_data["timestep_distribution"] = "SIGMOID"
             migrated_data["noising_weight"] = noising_weight
             migrated_data["noising_bias"] = noising_bias - 0.5
         else:
@@ -1052,6 +1056,44 @@ class TrainConfig(BaseConfig):
                 migrated_data["tensorboard_mode"] = str(TensorboardMode.TRAIN_ONLY)
             else:
                 migrated_data["tensorboard_mode"] = str(TensorboardMode.OFF)
+        return migrated_data
+
+    def __migration_14(self, data: dict) -> dict:
+        migrated_data = data.copy()
+
+        # noising_weight and noising_bias had a different meaning for each distribution
+        noising_weight = migrated_data.pop("noising_weight", 0.0)
+        noising_bias = migrated_data.pop("noising_bias", 0.0)
+
+        timestep_distribution = str(migrated_data.get("timestep_distribution"))
+        match timestep_distribution:
+            case "SIGMOID" | "HEAVY_TAIL" | "COS_MAP":
+                migrated_data.pop("timestep_distribution")
+                print(f"WARN: timestep distribution '{timestep_distribution}' was removed, using the default instead.")
+            case "LOGIT_NORMAL":
+                migrated_data["timestep_logit_normal_std"] = noising_weight + 1.0
+                if noising_bias != 0:
+                    # the mean of a logit normal distribution is equivalent to a timestep shift of e^mean
+                    migrated_data["timestep_shift"] = migrated_data.get("timestep_shift", 1.0) * math.exp(noising_bias)
+                    print(f"WARN: noising bias {noising_bias} of the LOGIT_NORMAL timestep distribution was converted to "
+                          f"timestep shift {migrated_data['timestep_shift']:.4g}. This is not equivalent when using "
+                          "dynamic timestep shifting, or min/max noising strength.")
+            case "BETA":
+                # values of 0 were never usable, keep the defaults instead
+                if noising_weight > 0:
+                    migrated_data["timestep_beta_alpha"] = noising_weight
+                if noising_bias > 0:
+                    migrated_data["timestep_beta_beta"] = noising_bias
+            case "INVERTED_PARABOLA":
+                if noising_weight >= 0:
+                    migrated_data["timestep_parabola_curvature"] = noising_weight
+                else:
+                    print(f"WARN: negative noising weight {noising_weight} is no longer supported for the "
+                          "INVERTED_PARABOLA timestep distribution, using the default curvature instead.")
+                if noising_bias != 0:
+                    print(f"WARN: noising bias {noising_bias} is no longer supported for the INVERTED_PARABOLA "
+                          "timestep distribution and was removed. The distribution is now always centered.")
+
         return migrated_data
 
     def model_part_configs(self) -> list[TrainModelPartConfig]:
@@ -1252,7 +1294,7 @@ class TrainConfig(BaseConfig):
         data.append(("tensorboard_expose", False, bool, False))
         data.append(("tensorboard_port", 6006, int, False))
         data.append(("validation", False, bool, False))
-        data.append(("validation_timesteps", "499", str, False))
+        data.append(("validation_timesteps", "500", str, False))
         data.append(("validation_report_per_concept", False, bool, False))
         data.append(("validate_after", 1, int, False))
         data.append(("validate_after_unit", TimeUnit.EPOCH, TimeUnit, False))
@@ -1339,8 +1381,10 @@ class TrainConfig(BaseConfig):
         data.append(("min_noising_strength", 0.0, float, False))
         data.append(("max_noising_strength", 1.0, float, False))
         data.append(("timestep_distribution", TimestepDistribution.UNIFORM, TimestepDistribution, False))
-        data.append(("noising_weight", 0.0, float, False))
-        data.append(("noising_bias", 0.0, float, False))
+        data.append(("timestep_logit_normal_std", 1.0, float, False))
+        data.append(("timestep_beta_alpha", 0.8, float, False))
+        data.append(("timestep_beta_beta", 1.0, float, False))
+        data.append(("timestep_parabola_curvature", 7.7, float, False))
         data.append(("timestep_shift", 1.0, float, False))
         data.append(("dynamic_timestep_shifting", False, bool, False))
 
