@@ -109,6 +109,13 @@ class BaseIdeogramSetup(
                 timestep,
             )
 
+            # The transformer's velocity convention is data - noise.
+            flow = scaled_latent_image - latent_noise
+            if not deterministic:
+                scaled_noisy_latent_image, flow = self._apply_ciop(
+                    scaled_noisy_latent_image, flow, config, generator
+                )
+
             # build the packed [left-pad][text][image] layout (shared helper; identical to the sampler)
             position_ids, segment_ids, indicator = model.prepare_packed_ids(
                 text_lengths, grid_h, grid_w, max_text_tokens, self.train_device,
@@ -140,8 +147,6 @@ class BaseIdeogramSetup(
             )[0]
             predicted_flow = predicted[:, max_text_tokens:].float()
 
-            # The transformer's velocity convention is data - noise.
-            flow = scaled_latent_image - latent_noise
             model_output_data = {
                 'loss_type': 'target',
                 'timestep': timestep,

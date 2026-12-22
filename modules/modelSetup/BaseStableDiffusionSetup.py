@@ -190,6 +190,18 @@ class BaseStableDiffusionSetup(
                 model.noise_scheduler.betas,
             )
 
+            if model.noise_scheduler.config.prediction_type == 'epsilon':
+                target = latent_noise
+            elif model.noise_scheduler.config.prediction_type == 'v_prediction':
+                target = model.noise_scheduler.get_velocity(scaled_latent_image, latent_noise, timestep)
+            else:
+                target = None
+
+            if not deterministic and target is not None:
+                scaled_noisy_latent_image, target = self._apply_ciop(
+                    scaled_noisy_latent_image, target, config, generator
+                )
+
             if config.model_type.has_mask_input() and config.model_type.has_conditioning_image_input():
                 latent_input = torch.concat(
                     [scaled_noisy_latent_image, batch['latent_mask'], scaled_latent_conditioning_image], 1
@@ -213,20 +225,12 @@ class BaseStableDiffusionSetup(
 
             model_output_data = {}
 
-            if model.noise_scheduler.config.prediction_type == 'epsilon':
+            if target is not None:
                 model_output_data = {
                     'loss_type': 'target',
                     'timestep': timestep,
                     'predicted': predicted_latent_noise,
-                    'target': latent_noise,
-                }
-            elif model.noise_scheduler.config.prediction_type == 'v_prediction':
-                target_velocity = model.noise_scheduler.get_velocity(scaled_latent_image, latent_noise, timestep)
-                model_output_data = {
-                    'loss_type': 'target',
-                    'timestep': timestep,
-                    'predicted': predicted_latent_noise,
-                    'target': target_velocity,
+                    'target': target,
                 }
 
             if self.debug_mode:

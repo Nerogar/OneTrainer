@@ -133,6 +133,51 @@ class ModelSetupNoiseMixin(metaclass=ABCMeta):
 
         return noise
 
+    @staticmethod
+    def _apply_ciop(
+            noisy_latent: Tensor,
+            target: Tensor,
+            config: TrainConfig,
+            generator: Generator,
+    ) -> tuple[Tensor, Tensor]:
+        """
+        Applies Coordinated Input-Output Perturbation (CIOP) as per Equation (6), Theorem 1,
+        and Algorithm 1 of "Bidirectional Noise Injection: Enhancing Diffusion Models via
+        Coordinated Input-Output Perturbation".
+
+        Independently for each sample in the batch with probability `config.ciop_p`, injects
+        independent zero-mean Gaussian noise N(0, ciop_noise_weight^2 * I) into both the
+        noisy latent input and the prediction target. `config.ciop_noise_weight` is the
+        standard deviation (delta_inj), not the variance (delta_inj^2).
+        """
+        ciop_noise_weight = config.ciop_noise_weight
+        if ciop_noise_weight > 0 and config.ciop_p > 0:
+            batch_size = noisy_latent.shape[0]
+            prob_threshold = torch.rand((batch_size,), generator=generator, device=noisy_latent.device)
+            apply_mask = prob_threshold < config.ciop_p
+
+            in_mask = apply_mask.view((batch_size,) + (1,) * (noisy_latent.ndim - 1))
+            out_mask = apply_mask.view((batch_size,) + (1,) * (target.ndim - 1))
+
+            eps_in = torch.randn(
+                noisy_latent.shape,
+                generator=generator,
+                device=noisy_latent.device,
+                dtype=noisy_latent.dtype,
+            ) * (ciop_noise_weight * in_mask.to(dtype=noisy_latent.dtype))
+
+            eps_out = torch.randn(
+                target.shape,
+                generator=generator,
+                device=target.device,
+                dtype=target.dtype,
+            ) * (ciop_noise_weight * out_mask.to(dtype=target.dtype))
+
+            noisy_latent = noisy_latent + eps_in
+            target = target + eps_out
+
+        return noisy_latent, target
+
     def _get_timestep_discrete(
             self,
             num_train_timesteps: int,

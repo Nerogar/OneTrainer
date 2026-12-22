@@ -303,6 +303,12 @@ class BaseHiDreamSetup(
                 timestep,
             )
 
+            flow = latent_noise - scaled_latent_image
+            if not deterministic:
+                scaled_noisy_latent_image, flow = self._apply_ciop(
+                    scaled_noisy_latent_image, flow, config, generator
+                )
+
             if config.model_type.has_mask_input() and config.model_type.has_conditioning_image_input():
                 latent_input = torch.concat(
                     [scaled_noisy_latent_image, scaled_latent_conditioning_image, batch['latent_mask']], 1
@@ -341,7 +347,6 @@ class BaseHiDreamSetup(
             predicted_flow = -predicted_flow
             predicted_flow = model.unpatchify_latents(predicted_flow, latent_input.shape[-2], latent_input.shape[-1])
 
-            flow = latent_noise - scaled_latent_image
             model_output_data = {
                 'loss_type': 'target',
                 'timestep': timestep,

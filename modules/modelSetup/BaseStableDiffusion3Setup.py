@@ -272,6 +272,12 @@ class BaseStableDiffusion3Setup(
                 timestep,
             )
 
+            flow = latent_noise - scaled_latent_image
+            if not deterministic:
+                scaled_noisy_latent_image, flow = self._apply_ciop(
+                    scaled_noisy_latent_image, flow, config, generator
+                )
+
             if config.model_type.has_mask_input() and config.model_type.has_conditioning_image_input():
                 latent_input = torch.concat(
                     [scaled_noisy_latent_image, batch['latent_mask'], scaled_latent_conditioning_image], 1
@@ -287,7 +293,6 @@ class BaseStableDiffusion3Setup(
                 return_dict=True
             ).sample
 
-            flow = latent_noise - scaled_latent_image
             model_output_data = {
                 'loss_type': 'target',
                 'timestep': timestep,

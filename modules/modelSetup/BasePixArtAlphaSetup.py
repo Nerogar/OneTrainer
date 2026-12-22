@@ -174,6 +174,13 @@ class BasePixArtAlphaSetup(
                 model.noise_scheduler.betas,
             )
 
+            unperturbed_noisy_latent_image = scaled_noisy_latent_image
+            target_noise = latent_noise
+            if not deterministic:
+                scaled_noisy_latent_image, target_noise = self._apply_ciop(
+                    scaled_noisy_latent_image, target_noise, config, generator
+                )
+
             if config.model_type.has_mask_input() and config.model_type.has_conditioning_image_input():
                 latent_input = torch.concat(
                     [scaled_noisy_latent_image, batch['latent_mask'], scaled_latent_conditioning_image], 1
@@ -203,8 +210,8 @@ class BasePixArtAlphaSetup(
             model_output_data = {
                 'loss_type': 'target',
                 'predicted': predicted_latent_noise,
-                'target': latent_noise,
-                'noisy_latent_image': scaled_noisy_latent_image,
+                'target': target_noise,
+                'noisy_latent_image': unperturbed_noisy_latent_image,
                 'predicted_var_values': predicted_latent_var_values,
                 'timestep': timestep,
                 'scaled_latent_image': scaled_latent_image,

@@ -97,6 +97,13 @@ class BaseFlux2Setup(
                 latent_noise,
                 timestep,
             )
+
+            flow = latent_noise - scaled_latent_image
+            if not deterministic:
+                scaled_noisy_latent_image, flow = self._apply_ciop(
+                    scaled_noisy_latent_image, flow, config, generator
+                )
+
             latent_input = scaled_noisy_latent_image
 
             if model.transformer.config.guidance_embeds:
@@ -126,7 +133,6 @@ class BaseFlux2Setup(
                 latent_input.shape[3],
             )
 
-            flow = latent_noise - scaled_latent_image
             model_output_data = {
                 'loss_type': 'target',
                 'timestep': timestep,
