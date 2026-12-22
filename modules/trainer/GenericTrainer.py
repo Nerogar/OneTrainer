@@ -387,10 +387,10 @@ class GenericTrainer(BaseTrainer):
 
     def __validate(self, train_progress: TrainProgress):
         if self.__needs_validate(train_progress):
-            # A new data loader for each validation, so that each one sees the same samples and variations,
-            # independent of earlier validations and of resuming from a backup.
+            # A new data loader for each validation, starting at the beginning of the first epoch, so that each
+            # one sees the same samples and variations, independent of the training progress and earlier validations.
             validation_data_loader = self.create_data_loader(
-                self.model, self.model_setup, train_progress, is_validation=True
+                self.model, self.model_setup, TrainProgress(), is_validation=True
             )
 
             validation_data_loader.get_data_set().start_next_epoch()
