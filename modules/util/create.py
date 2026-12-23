@@ -500,6 +500,7 @@ def create_optimizer(
             optimizer = SinkSGD_adv(
                 params=parameters,
                 lr=config.learning_rate,
+                foreach=optimizer_config.foreach if optimizer_config.foreach is not None else False,
                 normed_momentum=optimizer_config.normed_momentum if optimizer_config.normed_momentum is not None else False,
                 momentum=optimizer_config.momentum if optimizer_config.momentum is not None else 0,
                 weight_decay=optimizer_config.weight_decay if optimizer_config.weight_decay is not None else 0.0,
@@ -526,6 +527,7 @@ def create_optimizer(
             optimizer = AdamW_adv(
                 params=parameters,
                 lr=config.learning_rate,
+                foreach=optimizer_config.foreach if optimizer_config.foreach is not None else False,
                 betas=(optimizer_config.beta1 if optimizer_config.beta1 is not None else 0,
                        optimizer_config.beta2 if optimizer_config.beta2 is not None else 0.99),
                 eps=optimizer_config.eps if optimizer_config.eps is not None else None,
@@ -554,6 +556,7 @@ def create_optimizer(
             optimizer = Adopt_adv(
                 params=parameters,
                 lr=config.learning_rate,
+                foreach=optimizer_config.foreach if optimizer_config.foreach is not None else False,
                 betas=(optimizer_config.beta1 if optimizer_config.beta1 is not None else 0,
                        optimizer_config.beta2 if optimizer_config.beta2 is not None else 0.9999),
                 eps=optimizer_config.eps if optimizer_config.eps is not None else None,
@@ -617,6 +620,7 @@ def create_optimizer(
             optimizer = SignSGD_adv(
                 params=parameters,
                 lr=config.learning_rate,
+                foreach=optimizer_config.foreach if optimizer_config.foreach is not None else False,
                 stochastic_sign=optimizer_config.stochastic_sign if optimizer_config.stochastic_sign is not None else False,
                 normed_momentum=optimizer_config.normed_momentum if optimizer_config.normed_momentum is not None else False,
                 momentum=optimizer_config.momentum if optimizer_config.momentum is not None else 0,
@@ -641,6 +645,7 @@ def create_optimizer(
             optimizer = Lion_adv(
                 params=parameters,
                 lr=config.learning_rate,
+                foreach=optimizer_config.foreach if optimizer_config.foreach is not None else False,
                 betas=(optimizer_config.beta1 if optimizer_config.beta1 is not None else 0.9,
                        optimizer_config.beta2 if optimizer_config.beta2 is not None else 0.99),
                 weight_decay=optimizer_config.weight_decay if optimizer_config.weight_decay is not None else 0.0,
@@ -687,6 +692,7 @@ def create_optimizer(
             optimizer = Muon_adv(
                 params=params_for_optimizer,
                 lr=config.learning_rate,
+                foreach=optimizer_config.foreach if optimizer_config.foreach is not None else False,
                 beta1=optimizer_config.beta1 if optimizer_config.beta1 is not None else 0.9,
                 ns_steps=optimizer_config.ns_steps if optimizer_config.ns_steps is not None else 5,
                 weight_decay=optimizer_config.weight_decay if optimizer_config.weight_decay is not None else 0.0,
@@ -743,6 +749,7 @@ def create_optimizer(
             optimizer = AdaMuon_adv(
                 params=params_for_optimizer,
                 lr=config.learning_rate,
+                foreach=optimizer_config.foreach if optimizer_config.foreach is not None else False,
                 betas=(optimizer_config.beta1 if optimizer_config.beta1 is not None else 0.9,
                     optimizer_config.beta2 if optimizer_config.beta2 is not None else 0.99),
                 eps=optimizer_config.eps if optimizer_config.eps is not None else 1e-8,

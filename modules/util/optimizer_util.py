@@ -333,6 +333,7 @@ OPTIMIZER_DEFAULT_PARAMETERS = {
         "stochastic_rounding": True,
         "compile": False,
         "fused_back_pass": False,
+        "foreach": False,
         "orthogonal_sinkhorn": False,
         "orthogonal_gradient": 'disabled',
         "spectral_normalization": False,
@@ -352,6 +353,7 @@ OPTIMIZER_DEFAULT_PARAMETERS = {
         "stochastic_rounding": True,
         "compile": False,
         "fused_back_pass": False,
+        "foreach": False,
         "use_atan2": False,
         "orthogonal_gradient": 'disabled',
         "kourkoutas_beta": False,
@@ -374,6 +376,7 @@ OPTIMIZER_DEFAULT_PARAMETERS = {
         "stochastic_rounding": True,
         "compile": False,
         "fused_back_pass": False,
+        "foreach": False,
         "use_atan2": True,
         "orthogonal_gradient": 'disabled',
         "kourkoutas_beta": False,
@@ -431,6 +434,7 @@ OPTIMIZER_DEFAULT_PARAMETERS = {
         "centered_wd": 0.0,
         "centered_wd_mode": "full",
         "state_precision": "auto",
+        "foreach": False,
     },
     Optimizer.LION_ADV: {
         "stochastic_sign": False,
@@ -447,6 +451,7 @@ OPTIMIZER_DEFAULT_PARAMETERS = {
         "centered_wd": 0.0,
         "centered_wd_mode": "full",
         "state_precision": "auto",
+        "foreach": False,
     },
     Optimizer.MUON_ADV: {
         "beta1": 0.9,
@@ -477,6 +482,7 @@ OPTIMIZER_DEFAULT_PARAMETERS = {
         "centered_wd": 0.0,
         "centered_wd_mode": "full",
         "state_precision": "auto",
+        "foreach": False,
         "muon_adam_config": {},
     },
     Optimizer.ADAMUON_ADV: {
@@ -510,6 +516,7 @@ OPTIMIZER_DEFAULT_PARAMETERS = {
         "centered_wd": 0.0,
         "centered_wd_mode": "full",
         "state_precision": "auto",
+        "foreach": False,
         "muon_adam_config": {},
     },
     Optimizer.ADABELIEF: {
