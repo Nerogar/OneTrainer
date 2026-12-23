@@ -135,6 +135,10 @@ class BaseModelSampler(metaclass=ABCMeta):
             if image_format is None:
                 raise ValueError("Image format required for sampling an image")
             image = sampler_output.data
+
+            if not image_format.supports_alpha():
+                image = image.convert('RGB')
+
             image.save(destination + image_format.extension(), format=image_format.pil_format())
         elif sampler_output.file_type == FileType.VIDEO:
             if video_format is None:

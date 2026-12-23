@@ -43,9 +43,14 @@ class ModelSetupDebugMixin(metaclass=ABCMeta):
         with open(path, "w") as f:
             f.write(text)
 
-    def _decode_tokens(self, tokens: Tensor, tokenizer):
+    def _decode_tokens(self, tokens: Tensor, tokenizer, mask: Tensor | None = None):
+        tokens = tokens[0]
+        if mask is not None:
+            mask = mask[0]
+            tokens = tokens.masked_select(mask)
+
         return tokenizer.decode(
-            token_ids=tokens[0],
+            token_ids=tokens,
             skip_special_tokens=True,
             clean_up_tokenization_spaces=True,
         )
@@ -94,6 +99,7 @@ class ModelSetupDebugMixin(metaclass=ABCMeta):
         directory = config.debug_dir + "/training_batches"
         self._save_image(self._project_latent_to_image(latent), directory, name, train_progress.global_step)
 
-    def _save_tokens(self, name: str, tokens: Tensor, tokenizer, config: TrainConfig, train_progress: TrainProgress):
+    def _save_tokens(self, name: str, tokens: Tensor, tokenizer, config: TrainConfig, train_progress: TrainProgress,
+                     mask: Tensor | None):
         directory = config.debug_dir + "/training_batches"
-        self._save_text(self._decode_tokens(tokens, tokenizer), directory, name, train_progress.global_step)
+        self._save_text(self._decode_tokens(tokens, tokenizer, mask), directory, name, train_progress.global_step)
