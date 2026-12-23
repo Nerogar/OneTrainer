@@ -48,6 +48,8 @@ class BaseTrainUIView(ABC):
         self.components = components
         self.controller = controller
         self.ui_state = ui_state
+        self._training_only_buttons = []
+        self._idle_only_buttons = []
 
     # --- Abstract callbacks (controller calls into view) ---
 
@@ -202,9 +204,13 @@ class BaseTrainUIView(ABC):
             ("JPG", ImageFormat.JPG),
         ], ui_state, "sample_image_format")
 
-        self.components.button(top_frame, 0, 6, "sample now", self.sample_now)
+        self._training_only_buttons.append(
+            self.components.button(top_frame, 0, 6, "sample now", self.sample_now)
+        )
 
-        self.components.button(top_frame, 0, 7, "manual sample", self.open_manual_sample_window)
+        self._training_only_buttons.append(
+            self.components.button(top_frame, 0, 7, "manual sample", self.open_manual_sample_window)
+        )
 
         self.components.label(sub_frame, 0, 0, "Non-EMA Sampling",
                          tooltip="Whether to include non-ema sampling when using ema.")
@@ -221,7 +227,9 @@ class BaseTrainUIView(ABC):
         self.components.time_entry(frame, 0, 1, ui_state, "backup_after", "backup_after_unit", max_width=5)
 
         # backup now
-        self.components.button(frame, 0, 3, "backup now", self.backup_now, sticky="nw")
+        self._training_only_buttons.append(
+            self.components.button(frame, 0, 3, "backup now", self.backup_now, sticky="nw")
+        )
 
         # rolling backup
         self.components.label(frame, 1, 0, "Rolling Backup",
@@ -244,7 +252,9 @@ class BaseTrainUIView(ABC):
         self.components.time_entry(frame, 4, 1, ui_state, "save_every", "save_every_unit", max_width=5)
 
         # save now
-        self.components.button(frame, 4, 3, "save now", self.save_now, sticky="nw")
+        self._training_only_buttons.append(
+            self.components.button(frame, 4, 3, "save now", self.save_now, sticky="nw")
+        )
 
         # skip save
         self.components.label(frame, 5, 0, "Skip First",
@@ -307,7 +317,9 @@ class BaseTrainUIView(ABC):
         # sample
         self.components.label(frame, 3, 0, "Sampling Tool",
                          tooltip="Open the model sampling tool")
-        self.components.button(frame, 3, 1, "Open", self.open_sampling_tool)
+        self._idle_only_buttons.append(
+            self.components.button(frame, 3, 1, "Open", self.open_sampling_tool)
+        )
 
         self.components.label(frame, 4, 0, "Profiling Tool",
                          tooltip="Open the profiling tools.")
@@ -365,6 +377,7 @@ class TrainView(BaseTrainUIView, QMainWindow, metaclass=QtABCMeta):
         central_lo.addWidget(bottom, 2, 0)
 
         self._create_tabs()
+        self._set_training_action_buttons("idle")
         self.change_training_method(self.controller.train_config.training_method)
         self._update_additional_embeddings_tab(self.controller.train_config.model_type)
         self.controller.sync_run_name(is_new_invocation=True)
@@ -406,6 +419,8 @@ class TrainView(BaseTrainUIView, QMainWindow, metaclass=QtABCMeta):
         self.controller.sync_run_name(is_new_invocation=True)
         self.eta_label.setText("")
         self._set_training_button_style("idle")
+        if self.controller.sample_window is not None and self.controller.sample_window.controller.use_external_model:
+            self.controller.sample_window.on_training_stopped()
 
     def on_training_stopping(self):
         self._set_training_button_style("stopping")
@@ -478,7 +493,11 @@ class TrainView(BaseTrainUIView, QMainWindow, metaclass=QtABCMeta):
         window.exec()
 
     def show_window(self, window):
+        if window.isMinimized():
+            window.showNormal()
         window.show()
+        window.raise_()
+        window.activateWindow()
 
     def connect_window_closed(self, window, callback):
         window.finished.connect(lambda _: callback())
@@ -687,7 +706,14 @@ class TrainView(BaseTrainUIView, QMainWindow, metaclass=QtABCMeta):
             self.sampling_tab.refresh_ui()
         self.controller.tensorboard.sync(self.controller.train_config)
 
+    def _set_training_action_buttons(self, mode: str):
+        for button in self._training_only_buttons:
+            button.setEnabled(mode == "running")
+        for button in self._idle_only_buttons:
+            button.setEnabled(mode == "idle")
+
     def _set_training_button_style(self, mode: str):
+        self._set_training_action_buttons(mode)
         if not self.training_button:
             return
         styles = {
