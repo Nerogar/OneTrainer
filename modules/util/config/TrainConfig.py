@@ -550,7 +550,7 @@ class TrainConfig(BaseConfig):
     ema: EMAMode
     ema_decay: float
     ema_update_step_interval: int
-    dataloader_threads: int
+    caching_threads: int
     prefetch_next_batch: bool
     train_device: str
     temp_device: str
@@ -720,7 +720,7 @@ class TrainConfig(BaseConfig):
     def __init__(self, data: list[(str, Any, type, bool)]):
         super().__init__(
             data,
-            config_version=14,
+            config_version=15,
             config_migrations={
                 0: self.__migration_0,
                 1: self.__migration_1,
@@ -736,6 +736,7 @@ class TrainConfig(BaseConfig):
                 11: self.__migration_11,
                 12: self.__migration_12,
                 13: self.__migration_13,
+                14: self.__migration_14,
             }
         )
 
@@ -1054,6 +1055,12 @@ class TrainConfig(BaseConfig):
                 migrated_data["tensorboard_mode"] = str(TensorboardMode.OFF)
         return migrated_data
 
+    def __migration_14(self, data: dict) -> dict:
+        migrated_data = data.copy()
+        if "dataloader_threads" in migrated_data:
+            migrated_data["caching_threads"] = migrated_data.pop("dataloader_threads")
+        return migrated_data
+
     def model_part_configs(self) -> list[TrainModelPartConfig]:
         # the per-part configs for the components this model_type actually has. Avoids "phantom" parts whose
         # fields keep their defaults (train=True) or migrated offload values but don't exist in the model.
@@ -1305,7 +1312,7 @@ class TrainConfig(BaseConfig):
         data.append(("ema", EMAMode.OFF, EMAMode, False))
         data.append(("ema_decay", 0.999, float, False))
         data.append(("ema_update_step_interval", 5, int, False))
-        data.append(("dataloader_threads", 2, int, False))
+        data.append(("caching_threads", 2, int, False))
         data.append(("prefetch_next_batch", False, bool, False))
         data.append(("train_device", default_device.type, str, False))
         data.append(("temp_device", "cpu", str, False))
