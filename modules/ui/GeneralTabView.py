@@ -101,8 +101,9 @@ class BaseGeneralTabView:
 
     def _build_device(self, frame, controller, ui_state):
         field = partial(self.components.labeled_field, frame, ui_state)
-        field(0, self.components.entry, "dataloader_threads", "Dataloader Threads",
-              "Number of threads used for the data loader. Increase if your GPU has room during caching, decrease if it's going out of memory during caching.",
+        field(0, self.components.entry, "dataloader_threads", "Caching Threads",
+              "Number of threads used while building the latent and text caches. Increase if your GPU has room during caching, "
+              "decrease if it's going out of memory during caching. Loading from the cache during training does not use these threads.",
               required=True, max_width=3)
 
         field(1, self.components.entry, "train_device", "Train Device",

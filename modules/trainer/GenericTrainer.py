@@ -774,7 +774,9 @@ class GenericTrainer(BaseTrainer):
             current_epoch_length = self.data_loader.get_data_set().approximate_length()
 
             batches = self.data_loader.get_data_loader()
-            if self.config.prefetch_next_batch:
+            if self.config.prefetch_next_batch and self.config.latent_caching:
+                # only with the cache: without it, the text encoders and the VAE would run on the background thread
+                # while the training thread samples, saves or moves the models
                 batches = PrefetchIterator(batches)
             if multi.is_master():
                 batches = step_tqdm = tqdm(batches, desc="step", total=current_epoch_length,
