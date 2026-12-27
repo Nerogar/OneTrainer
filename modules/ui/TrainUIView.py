@@ -178,15 +178,26 @@ class BaseTrainUIView(ABC):
                          tooltip="Caching of intermediate training data that can be re-used between epochs")
         self.components.switch(frame, 1, 1, ui_state, "latent_caching")
 
+        # caching threads
+        self.components.label(frame, 2, 0, "Caching Threads",
+                         tooltip="Number of threads used while building the latent and text caches. Increase if your GPU has room during caching, decrease if it's going out of memory during caching. Only affects performance while the cache is being built.")
+        self.components.entry(frame, 2, 1, ui_state, "caching_threads", width=100, sticky="nw", required=True)
+
         # clear cache before training
-        self.components.label(frame, 2, 0, "Clear cache before training",
+        self.components.label(frame, 3, 0, "Clear cache before training",
                          tooltip="Clears the cache directory before starting to train. Only disable this if you want to continue using the same cached data. Disabling this can lead to errors, if other settings are changed during a restart")
-        self.components.switch(frame, 2, 1, ui_state, "clear_cache_before_training")
+        self.components.switch(frame, 3, 1, ui_state, "clear_cache_before_training")
+
+        # prefetch next batch
+        self.components.label(frame, 4, 0, "Prefetch Next Batch",
+                         tooltip="Load the next batch from the cache on a background thread while the current training step runs. "
+                                 "Helps if loading from the cache is slow, for example on an HDD or a network drive. Only used with Latent Caching.")
+        self.components.switch(frame, 4, 1, ui_state, "prefetch_next_batch")
 
         # skip corrupt images
-        self.components.label(frame, 3, 0, "Skip Corrupt Images",
+        self.components.label(frame, 5, 0, "Skip Corrupt Images",
                          tooltip="Gracefully skip corrupt or unreadable images during data loading instead of aborting training")
-        self.components.switch(frame, 3, 1, ui_state, "skip_corrupt_images")
+        self.components.switch(frame, 5, 1, ui_state, "skip_corrupt_images")
 
     def build_sampling_tab_header(self, top_frame, sub_frame, controller, ui_state):
         self.components.label(top_frame, 0, 0, "Sample After",

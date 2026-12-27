@@ -101,19 +101,15 @@ class BaseGeneralTabView:
 
     def _build_device(self, frame, controller, ui_state):
         field = partial(self.components.labeled_field, frame, ui_state)
-        field(0, self.components.entry, "dataloader_threads", "Dataloader Threads",
-              "Number of threads used for the data loader. Increase if your GPU has room during caching, decrease if it's going out of memory during caching.",
-              required=True, max_width=3)
-
-        field(1, self.components.entry, "train_device", "Train Device",
+        field(0, self.components.entry, "train_device", "Train Device",
               "The device used for training. Can be \"cuda\", \"cuda:0\", \"cuda:1\" etc. Default:\"cuda\". Must be \"cuda\" for multi-GPU training.",
               required=True, max_width=7)
 
-        field(2, self.components.entry, "temp_device", "Temp Device",
+        field(1, self.components.entry, "temp_device", "Temp Device",
               "The device used to temporarily offload models while they are not used. Default:\"cpu\"",
               max_width=7)
 
-        field(3, self.components.switch, "async_offloading", "Async Offloading",
+        field(2, self.components.switch, "async_offloading", "Async Offloading",
               "Overlaps CPU<->GPU transfers with computation using CUDA streams. Applies to every offloaded component")
 
     def _build_multi_gpu(self, frame, controller, ui_state):
