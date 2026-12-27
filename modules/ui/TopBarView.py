@@ -63,7 +63,7 @@ class BaseTopBarView:
             ui_state,
             change_model_type_callback: Callable[[ModelType], None],
             change_training_method_callback: Callable[[TrainingMethod], None],
-            load_preset_callback: Callable[[], None],
+            load_preset_callback: Callable[[bool], None],
     ):
         self.controller = controller
         self.frame = frame
@@ -90,7 +90,9 @@ class BaseTopBarView:
         # preset picker: the button shows the loaded preset/config name and
         # opens the "model type -> presets" menu when clicked
         self.preset_button = self.components.preset_menu_button(
-            self.frame, 0, 1, "Load Preset", self.preset_tree, self.__load_current_config, sticky="vew",
+            self.frame, 0, 1, "Load Preset", self.preset_tree,
+            lambda filename: self.__load_current_config(filename, is_built_in_preset=True),
+            sticky="vew",
         )
         self._init_preset_display()
 
@@ -156,7 +158,7 @@ class BaseTopBarView:
 
         self._show_save_dialog("training_configs", save_and_remember)
 
-    def __load_current_config(self, filename):
+    def __load_current_config(self, filename, is_built_in_preset: bool = False):
         try:
             loaded_config = self.controller.load_config_from_file(filename)
         except RemovedOptimizerError as error:
@@ -172,7 +174,7 @@ class BaseTopBarView:
 
         self.__set_current_preset(filename)
 
-        self.load_preset_callback()
+        self.load_preset_callback(is_built_in_preset)
 
     def __set_current_preset(self, filename):
         # record which preset/config is now loaded, then update the label
@@ -199,7 +201,7 @@ class TopBarView(BaseTopBarView, QWidget):
             ui_state,
             change_model_type_callback: Callable[[ModelType], None],
             change_training_method_callback: Callable[[TrainingMethod], None],
-            load_preset_callback: Callable[[], None],
+            load_preset_callback: Callable[[bool], None],
     ):
         QWidget.__init__(self, master)
         BaseTopBarView.__init__(self, pyside6_components)

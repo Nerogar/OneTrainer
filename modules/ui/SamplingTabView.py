@@ -102,6 +102,15 @@ class SamplingTabView(ConfigListView, BaseSamplingTabView):
         return SampleWidgetView(master, element, i, open_command, remove_command, clone_command, save_command,
                                 model_type=self.controller.train_config.model_type)
 
+    def apply_model_type_cfg(self):
+        # one less thing users have to change when switching between models
+        if not self.current_config:
+            return
+        cfg_scale = self.controller.create_new_element().cfg_scale
+        for sample in self.current_config:
+            sample.cfg_scale = cfg_scale
+        self.save_current_config()
+
     def refresh_ui(self):
         self.widgets_initialized = False
         self._create_element_list()

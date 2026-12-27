@@ -22,7 +22,7 @@ class BaseMuonAdamWindowView:
             'use_bias_correction': {'title': 'Bias Correction', 'tooltip': 'Turn on Adam\'s bias correction.', 'type': 'bool'},
             'weight_decay': {'title': 'Weight Decay', 'tooltip': 'Regularization to prevent overfitting.', 'type': 'float'},
             'use_orthograd': {'title': 'use_orthograd', 'tooltip': 'Use orthograd method', 'type': 'bool'},
-            'orthogonal_gradient': {'title': 'OrthoGrad', 'tooltip': 'Reduces overfitting by removing the gradient component parallel to the weight, thus improving generalization. This has two modes: 1. flattened: Standard vectorized OrthoGrad. Fastest, but loses the structural properties of matrices. 2. iterative: Matrix-wise OrthoGrad, preserves structure by iteratively projecting rows and columns.', 'type': 'OrthoGrad'},
+            'orthogonal_gradient': {'title': 'OrthoGrad', 'tooltip': 'Reduces overfitting by removing the gradient component parallel to the weight, thus improving generalization. This has three modes: 1. flattened: Standard vectorized OrthoGrad. Fastest, but loses the structural properties of matrices. 2. iterative: Matrix-wise OrthoGrad, preserves structure by iteratively projecting rows and columns. 3. per_row: Row-wise OrthoGrad, each row orthogonalized against its corresponding weight row.', 'type': 'OrthoGrad'},
             'use_atan2': {'title': 'Atan2 Scaling', 'tooltip': 'A robust replacement for eps, which also incorporates gradient clipping, bounding and stabilizing the optimizer updates.', 'type': 'bool'},
             'kourkoutas_beta': {'title': 'Kourkoutas Beta', 'tooltip': 'Enables a layer-wise dynamic β₂ adaptation. This feature makes the optimizer more responsive to "spiky" gradients by lowering β₂ during periods of high variance, and more stable during calm periods by raising β₂ towards its maximum. It can significantly improve training stability and final loss.', 'type': 'bool'},
             'nesterov_coef': {'title': 'Nesterov Momentum Mix', 'tooltip': 'Only used when Nesterov is enabled. Higher values favor momentum over the current gradient. Leave blank to use Beta1 or Momentum.', 'type': 'float'},
@@ -60,7 +60,7 @@ class BaseMuonAdamWindowView:
             if param_type == 'StatePrecision':
                 self.components.options(master, row, col + 1, ["auto", "factored", "fp32", "bf16_sr", "int8_sr"], ui_state, key)
             elif param_type == 'OrthoGrad':
-                self.components.options(master, row, col + 1, ["disabled", "flattened", "iterative"], ui_state, key)
+                self.components.options(master, row, col + 1, ["disabled", "flattened", "iterative", "per_row"], ui_state, key)
             elif param_type == 'CenteredWDMode':
                 self.components.options(master, row, col + 1, ["full", "float8", "int8", "int4"], ui_state, key)
             elif param_type != 'bool':

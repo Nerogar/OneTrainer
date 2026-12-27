@@ -1,13 +1,14 @@
 name: Check Lockfile
+defaults:
+  run:
+    shell: bash -ieo pipefail {0}
 on:
   push:
     branches:
       - master
-      - preview
   pull_request:
     branches:
       - master
-      - preview
 jobs:
   Check-Lockfile:
     runs-on: ubuntu-latest

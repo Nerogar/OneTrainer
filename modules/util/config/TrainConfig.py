@@ -230,7 +230,7 @@ class TrainOptimizerConfig(BaseConfig):
                 settings["orthogonal_gradient"] = "flattened" if ortho else "disabled"
 
             if str(optimizer) in {
-                "ADAMW_ADV", "ADOPT_ADV", "SIGNSGD_ADV", "MUON_ADV", "ADAMUON_ADV",
+                "ADAMW_ADV", "ADOPT_ADV", "SIGNSGD_ADV", "MUON_ADV", "ADAMUON_ADV", "LION_ADV",
             } and settings.get("nnmf_factor", False):
                 # Preserve an explicitly selected non-default storage format.
                 if settings.get("state_precision", "auto") in (None, "auto"):
@@ -550,6 +550,7 @@ class TrainConfig(BaseConfig):
     ema: EMAMode
     ema_decay: float
     ema_update_step_interval: int
+    ema_stochastic_rounding: bool
     caching_threads: int
     prefetch_next_batch: bool
     train_device: str
@@ -589,6 +590,7 @@ class TrainConfig(BaseConfig):
     timestep_distribution: TimestepDistribution
     min_noising_strength: float
     max_noising_strength: float
+    cep_gamma: float
 
     noising_weight: float
     noising_bias: float
@@ -1312,6 +1314,7 @@ class TrainConfig(BaseConfig):
         data.append(("ema", EMAMode.OFF, EMAMode, False))
         data.append(("ema_decay", 0.999, float, False))
         data.append(("ema_update_step_interval", 5, int, False))
+        data.append(("ema_stochastic_rounding", True, bool, False))
         data.append(("caching_threads", 2, int, False))
         data.append(("prefetch_next_batch", False, bool, False))
         data.append(("train_device", default_device.type, str, False))
@@ -1350,6 +1353,7 @@ class TrainConfig(BaseConfig):
         data.append(("noising_bias", 0.0, float, False))
         data.append(("timestep_shift", 1.0, float, False))
         data.append(("dynamic_timestep_shifting", False, bool, False))
+        data.append(("cep_gamma", 0.0, float, False))
 
 
         # unet

@@ -15,7 +15,7 @@
 
 - `OT_CUDA_LOWMEM_MODE`: If set to `true`, it enables aggressive garbage collection in PyTorch to help with low-memory GPUs. Defaults to `false`.
 
-- `OT_PLATFORM` selects the Pixi environment. The default, `detect`, selects one automatically. Use `cuda13` or `cuda12` for NVIDIA, `rocm` for AMD on Linux, or `cpu`.
+- `OT_PLATFORM` selects the Pixi environment. The default, `detect`, selects one automatically. Use `cuda13` or `cuda12` for NVIDIA, `rocm` for AMD on Linux, `xpu` for Intel, or `cpu`.
 
 - `OT_SCRIPT_DEBUG`: If set to `true`, it enables additional debug logging in the scripts. Defaults to `false`.
 

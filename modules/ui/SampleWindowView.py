@@ -8,6 +8,7 @@ from modules.ui.SampleFrameController import SampleFrameController
 from modules.ui.SampleFrameView import SampleFrameView
 from modules.ui.SampleWindowController import SampleWindowController
 from modules.util.enum.FileType import FileType
+from modules.util.torch_util import torch_gc
 from modules.util.ui import pyside6_components
 from modules.util.ui.PySide6UIState import PySide6UIState
 
@@ -55,6 +56,9 @@ class SampleWindowView(BaseSampleWindowView, QDialog):
         self.setWindowTitle("Sample")
         self.resize(1200, 800)
 
+        self.controller = controller
+        self._sampling_in_flight = False
+        self._closed = False
         self.ui_state = PySide6UIState(controller.sample)
 
         if controller.use_external_model:
@@ -99,7 +103,7 @@ class SampleWindowView(BaseSampleWindowView, QDialog):
         self._progress.setRange(0, 1000)
         outer.addWidget(self._progress, 2, 0)
 
-        sample_btn = QPushButton("sample", self)
+        self._sample_btn = QPushButton("sample", self)
         def _on_sample():
             # With an external model (manual sample during training) do_sample
             # only enqueues a command for the training thread to execute, so it
@@ -111,19 +115,47 @@ class SampleWindowView(BaseSampleWindowView, QDialog):
             # Standalone sampling runs the model synchronously, so run it in a
             # background thread to keep the Qt event loop responsive, and disable
             # the button while a sample is in flight to avoid concurrent runs.
-            sample_btn.setEnabled(False)
+            self._sampling_in_flight = True
+            self._sample_btn.setEnabled(False)
+
+            def _on_sample_finished():
+                self._sampling_in_flight = False
+                if self._closed:
+                    self._cleanup_and_delete()
+                else:
+                    self._sample_btn.setEnabled(True)
 
             def _run():
                 try:
                     controller.do_sample(self._update_preview, self._update_progress)
                 finally:
-                    self.schedule_on_main_thread(lambda: sample_btn.setEnabled(True))
+                    self.schedule_on_main_thread(_on_sample_finished)
 
             threading.Thread(target=_run, daemon=True).start()
-        sample_btn.clicked.connect(_on_sample)
-        outer.addWidget(sample_btn, 3, 0)
+        self._sample_btn.clicked.connect(_on_sample)
+        outer.addWidget(self._sample_btn, 3, 0)
 
+        self.finished.connect(self._on_finished)
         self._render_gallery()
+
+    def on_training_stopped(self):
+        if self.controller.use_external_model:
+            self._sample_btn.setEnabled(False)
+            self._sample_btn.setToolTip("Training has stopped")
+
+    def _cleanup_and_delete(self):
+        if not self.controller.use_external_model:
+            self.controller.model = None
+            self.controller.model_sampler = None
+            torch_gc()
+        self.deleteLater()
+
+    def _on_finished(self):
+        if self._closed:
+            return
+        self._closed = True
+        if not self._sampling_in_flight:
+            self._cleanup_and_delete()
 
 
     def schedule_on_main_thread(self, fn):

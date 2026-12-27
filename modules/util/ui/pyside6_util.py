@@ -44,7 +44,10 @@ def fit_form(frame: QWidget) -> None:
         combo.ensurePolished()
         if isinstance(combo, components.SelectedTextComboBox):
             continue
-        combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        # Default AdjustToContentsOnFirstShow already computes the full-contents
+        # sizeHint() for newly constructed dropdowns before setFixedWidth() locks it;
+        # AdjustToContents starts a 20 ms internal timer per QComboBox, exhausting
+        # Windows' 16-timer multimedia limit in Qt 6.12.1+.
         combo.setFixedWidth(min(combo.sizeHint().width(), combo.maximumWidth()))
     components._pack_form(frame)
 
@@ -74,16 +77,17 @@ def create_application() -> OneTrainerApplication:
         except OSError:
             logging.getLogger(__name__).warning("Could not set the Windows taskbar identity", exc_info=True)
 
-    app = OneTrainerApplication(sys.argv)
-    app.setOrganizationName("OneTrainer")
-    app.setApplicationName("OneTrainer")
     # On desktops without the xdg-desktop-portal Settings interface, Qt spams two
     # "qt.qpa.theme.gnome: dbus reply error ... org.freedesktop.portal.Settings"
     # lines while probing for the system color scheme. Silence just that category;
-    # the rules string is read when Qt's logging initializes at QApplication init.
+    # this must happen before the QApplication is created, because Qt reads the rules string only once, at init.
     _gnome_theme_rule = "qt.qpa.theme.gnome=false"
     existing_rules = os.environ.get("QT_LOGGING_RULES")
     os.environ["QT_LOGGING_RULES"] = f"{existing_rules};{_gnome_theme_rule}" if existing_rules else _gnome_theme_rule
+
+    app = OneTrainerApplication(sys.argv)
+    app.setOrganizationName("OneTrainer")
+    app.setApplicationName("OneTrainer")
 
     # QApplication initializes the C locale from the environment (setlocale(LC_ALL, "")), which sets LC_NUMERIC
     # to a locale whose decimal separator may be a comma. C libraries then misparse '.' floats: protobuf's upb

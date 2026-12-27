@@ -7,7 +7,7 @@ from modules.util.enum.CloudType import CloudType
 from modules.util.ui import pyside6_components
 from modules.util.ui.pyside6_util import QtABCMeta, fit_form
 
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QComboBox, QWidget
 
 
 class BaseCloudTabView(ABC):
@@ -221,6 +221,9 @@ class CloudTabView(BaseCloudTabView, QWidget, metaclass=QtABCMeta):
     def _on_set_gpu_types(self):
         self.gpu_types_menu.clear()
         self.gpu_types_menu.addItems(self.controller.get_gpu_types())
+        # Refreshing items after first show needs AdjustToContents so sizeHint()
+        # does not stay cached from the initial empty dropdown.
+        self.gpu_types_menu.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         # The choices arrive after the form was fitted; allow longer GPU names
         # without collapsing when empty or overflowing the section.
         gpu_frame = self.gpu_types_menu.parentWidget()

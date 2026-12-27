@@ -81,6 +81,33 @@ function run_cmd {
     "$@"
 }
 
+function has_intel_gpu {
+    local node vendor device
+
+    # Require an active XPU-capable Intel (0x8086) DRM render node exposed in /dev/dri,
+    # excluding legacy HD/UHD/Iris iGPUs.
+    for node in /sys/class/drm/renderD*; do
+        if [[ -c "/dev/dri/${node##*/}" && -r "$node/device/vendor" ]] &&
+           read -r vendor < "$node/device/vendor" &&
+           [[ "$vendor" == "0x8086" ]]; then
+            # Modern/future Intel GPUs bind to the xe driver; for i915-era GPUs,
+            # match Arc Alchemist/Flex (0x569*-0x56c*), Data Center Max (0x0bd*),
+            # Core Ultra Meteor/Arrow Lake (0x7d*), Lunar Lake (0x64a*/0x64b*), and Battlemage (0xe2*).
+            if [[ "$node/device/driver" -ef /sys/bus/pci/drivers/xe ]]; then
+                return 0
+            elif [[ -r "$node/device/device" ]] && read -r device < "$node/device/device"; then
+                case "$device" in
+                    0x569*|0x56a*|0x56b*|0x56c*|0x0bd*|0x7d*|0x64a*|0x64b*|0xe2*)
+                        return 0
+                        ;;
+                esac
+            fi
+        fi
+    done
+
+    return 1
+}
+
 function get_platform {
     # NOTE: The user can override our platform detection via the environment.
     local platform="${OT_PLATFORM}"
@@ -109,6 +136,9 @@ function get_platform {
         elif [[ -e "/dev/kfd" ]]; then
             # AMD graphics.
             platform="rocm"
+        elif has_intel_gpu; then
+            # Intel GPU:
+            platform="xpu"
         else
             # No GPU acceleration.
             platform="cpu"
