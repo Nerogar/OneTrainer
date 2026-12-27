@@ -647,19 +647,21 @@ class GenericTrainer(BaseTrainer):
                             self.model.optimizer.step_parameter(tensor, param_group, i)
                             tensor.grad = None
 
-                    def __grad_hook(tensor: Tensor, param_group=param_group, i=i):
+                    # optimizer_step bound per hook: by name, every hook would call the step function of the last
+                    # parameter, with its param_group and i
+                    def __grad_hook(tensor: Tensor, optimizer_step=__optimizer_step):
                         init_compile()  # workaround for https://github.com/pytorch/pytorch/issues/186537
                         if self.__is_update_step(self.model.train_progress):
                             if fused_reduce:
                                 multi.reduce_grads_mean(
                                     [tensor],
                                     self.config.gradient_reduce_precision,
-                                    after_reduce=__optimizer_step if fused_optimizer_step else None,
+                                    after_reduce=optimizer_step if fused_optimizer_step else None,
                                     async_op=self.config.async_gradient_reduce,
                                     max_buffer=self.config.async_gradient_reduce_buffer * 1024 * 1024,
                                 )
                             elif fused_optimizer_step:
-                                __optimizer_step(tensor)
+                                optimizer_step(tensor)
 
                     handle = parameter.register_post_accumulate_grad_hook(__grad_hook)
                     self.grad_hook_handles.append(handle)
