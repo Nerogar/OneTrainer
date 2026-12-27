@@ -1,3 +1,6 @@
+import os
+
+
 class EmbeddingName:
     def __init__(
             self,
@@ -12,6 +15,7 @@ class ModelNames:
     def __init__(
             self,
             base_model: str = "",
+            backup: str = "",
             prior_model: str = "",
             transformer_model: str = "",
             effnet_encoder_model: str = "",
@@ -28,6 +32,7 @@ class ModelNames:
             include_unconditional_transformer: bool = True,
     ):
         self.base_model = base_model
+        self.backup = backup
         self.prior_model = prior_model
         self.transformer_model = transformer_model
         self.effnet_encoder_model = effnet_encoder_model
@@ -42,6 +47,20 @@ class ModelNames:
         self.include_text_encoder_3 = include_text_encoder_3
         self.include_text_encoder_4 = include_text_encoder_4
         self.include_unconditional_transformer = include_unconditional_transformer
+
+    # Reset base-model submodule overrides when continuing a fine-tune from a
+    # backup so overrides do not shadow the backup's saved submodules.
+    # Leave effnet_encoder_model and decoder_model untouched: they are separate
+    # stage models for Wuerstchen / Stable Cascade, not saved in backups.
+    def clear_overrides(self, backup_path: str | None = None):
+        for attr, subdirs in (
+            ("prior_model", ("prior",)),
+            ("transformer_model", ("transformer",)),
+            ("text_encoder_4", ("text_encoder_4", "tokenizer_4")),
+            ("vae_model", ("vae",)),
+        ):
+            if backup_path is None or all(os.path.isdir(os.path.join(backup_path, d)) for d in subdirs):
+                setattr(self, attr, "")
 
     def all_embedding(self):
         if self.embedding is not None:

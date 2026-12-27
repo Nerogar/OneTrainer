@@ -33,8 +33,17 @@ def make_fine_tune_model_saver(
                 output_model_destination: str,
                 dtype: torch.dtype | None,
         ):
-            base_model_saver = model_saver_class()
-            base_model_saver.save(model, output_model_format, output_model_destination, dtype)
+            saved_parts = self._save_lean_backup_parts(model, model_type, output_model_format, output_model_destination)
+            if saved_parts is None:
+                transformer_only = output_model_format in (ModelFormat.ORIGINAL_TRANSFORMER, ModelFormat.COMFY_TRANSFORMER) or (
+                    output_model_format == ModelFormat.LEGACY_SAFETENSORS
+                    and ModelFormat.ORIGINAL_TRANSFORMER in model_type.supported_full_model_formats()
+                )
+                parts_to_save = (model_type.denoising_model_part(),) if transformer_only else model_type.model_parts()
+
+                base_model_saver = model_saver_class()
+                with model.materialized_on_temp(*parts_to_save):
+                    base_model_saver.save(model, output_model_format, output_model_destination, dtype)
 
             if embedding_saver_class is not None:
                 embedding_model_saver = embedding_saver_class()
@@ -43,7 +52,7 @@ def make_fine_tune_model_saver(
                 embedding_model_saver.save_multiple(model, embedding_model_format, output_model_destination, dtype)
 
             if output_model_format == ModelFormat.INTERNAL:
-                self._save_internal_data(model, output_model_destination)
+                self._save_internal_data(model, output_model_destination, saved_parts=saved_parts)
 
     for model_type in model_types:
         factory.register(BaseModelSaver, GenericFineTuneModelSaver, model_type, TrainingMethod.FINE_TUNE)
