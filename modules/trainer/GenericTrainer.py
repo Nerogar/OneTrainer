@@ -412,6 +412,9 @@ class GenericTrainer(BaseTrainer):
             accumulated_loss_per_concept_task = {}
             concept_task_counts = {}
 
+            # in eval mode, so that dropout and anything else that differs in training is off. setup_train_device()
+            # below sets the training modes again, as after sampling
+            self.model.eval()
             for validation_batch in step_tqdm_validation:
                 if self.__needs_gc(train_progress):
                     torch_gc()
@@ -429,6 +432,8 @@ class GenericTrainer(BaseTrainer):
                     key = (concept, task)
                     accumulated_loss_per_concept_task[key] = accumulated_loss_per_concept_task.get(key, 0) + loss
                     concept_task_counts[key] = concept_task_counts.get(key, 0) + 1
+
+            self.model_setup.setup_train_device(self.model, self.config)
 
             report_per_concept = self.config.validation_report_per_concept
             labels = self.__validation_concept_labels({concept for concept, _ in concept_task_counts}) \
