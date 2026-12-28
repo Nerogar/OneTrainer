@@ -5,7 +5,7 @@ from collections.abc import Callable
 from modules.model.MossModel import MossModel
 from modules.modelSampler.BaseModelSampler import BaseModelSampler, ModelSamplerOutput
 from modules.util import factory
-from modules.util.config.SampleConfig import SampleConfig
+from modules.util.config.SampleConfig import SampleConfig, parse_override_shift
 from modules.util.enum.AudioFormat import AudioFormat
 from modules.util.enum.FileType import FileType
 from modules.util.enum.ImageFormat import ImageFormat
@@ -45,6 +45,7 @@ class MossSampler(BaseModelSampler):
             diffusion_steps: int,
             cfg_scale: float,
             noise_scheduler: NoiseScheduler,
+            override_shift: float | None = None,
             on_update_progress: Callable[[int, int], None] = lambda _, __: None,
     ) -> ModelSamplerOutput:
         with self.model.autocast_context:
@@ -55,6 +56,11 @@ class MossSampler(BaseModelSampler):
                 generator.manual_seed(seed)
 
             noise_scheduler = copy.deepcopy(self.model.noise_scheduler)
+            # MOSSImageScheduler derives its sigma grid from config.shift; rebuild it
+            # with the per-sample override instead of mutating the model scheduler
+            shift = parse_override_shift(override_shift)
+            if shift is not None:
+                noise_scheduler = type(noise_scheduler).from_config(noise_scheduler.config, shift=shift)
             image_processor = self.pipeline.image_processor
 
             transformer = self.pipeline.transformer
@@ -71,7 +77,6 @@ class MossSampler(BaseModelSampler):
                 text=texts,
                 batch_size=batch_size,
                 train_device=self.train_device,
-                caption_texts=texts,
             )
 
             # prepare latent image: the MOSS transformer consumes the 2x2-packed VAE latents
@@ -147,6 +152,7 @@ class MossSampler(BaseModelSampler):
             diffusion_steps=sample_config.diffusion_steps,
             cfg_scale=sample_config.cfg_scale,
             noise_scheduler=sample_config.noise_scheduler,
+            override_shift=sample_config.override_shift,
             on_update_progress=on_update_progress,
         )
 
