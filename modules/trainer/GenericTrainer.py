@@ -2,6 +2,7 @@ import copy
 import json
 import math
 import os
+import re
 import shutil
 import traceback
 from collections.abc import Callable
@@ -11,7 +12,7 @@ import modules.util.multi_gpu_util as multi
 from modules.dataLoader.BaseDataLoader import BaseDataLoader
 from modules.model.BaseModel import BaseModel
 from modules.modelLoader.BaseModelLoader import BaseModelLoader
-from modules.modelSampler.BaseModelSampler import BaseModelSampler, ModelSamplerOutput
+from modules.modelSampler.BaseModelSampler import BaseModelSampler
 from modules.modelSaver.BaseModelSaver import BaseModelSaver
 from modules.modelSetup.BaseModelSetup import BaseModelSetup
 from modules.trainer.BaseTrainer import BaseTrainer
@@ -64,28 +65,37 @@ class GenericTrainer(BaseTrainer):
 
     parameters: list[Parameter]
 
-    tensorboard: SummaryWriter
+    tensorboard: SummaryWriter | None
 
     grad_hook_handles: list[RemovableHandle]
 
-    def __init__(self, config: TrainConfig, callbacks: TrainCallbacks, commands: TrainCommands):
+    def __init__(
+        self,
+        config: TrainConfig,
+        callbacks: TrainCallbacks,
+        commands: TrainCommands,
+    ):
         super().__init__(config, callbacks, commands)
         # torch._dynamo.config overrides are thread-local, so init_compile() must be called in the training thread/process.
         reset_compile()
         init_compile()
 
+        self.tensorboard = None
         if multi.is_master():
             tensorboard_log_dir = os.path.join(config.workspace_dir, "tensorboard")
             os.makedirs(Path(tensorboard_log_dir).absolute(), exist_ok=True)
             self.tensorboard = SummaryWriter(os.path.join(tensorboard_log_dir, config.run_name))
-            if config.tensorboard and not config.tensorboard_always_on:
-                super()._start_tensorboard()
 
         self.model = None
         self.one_step_trained = False
         self.grad_hook_handles = []
+        self.__early_stopping_loss: float | None = None
+        self.__early_stopping_epoch = 0
 
     def start(self):
+        if self.config.validation:
+            self.config.parse_validation_timesteps()
+
         if multi.is_master():
             self.__save_config_to_workspace()
 
@@ -113,7 +123,7 @@ class GenericTrainer(BaseTrainer):
                 elif self.config.training_method == TrainingMethod.EMBEDDING:
                     model_names.embedding.model_name = last_backup_path
                 else:  # fine-tunes
-                    model_names.base_model = last_backup_path
+                    model_names.backup = last_backup_path
 
                 print(f"Continuing training from backup '{last_backup_path}'...")
             else:
@@ -148,6 +158,7 @@ class GenericTrainer(BaseTrainer):
         self.model_setup.setup_train_device(self.model, self.config)
         self.model_setup.setup_model(self.model, self.config)
         self.model.eval()
+        self.model.cache_unconditional(self.config)
 
         self.callbacks.on_update_status("creating the data loader/caching")
 
@@ -195,11 +206,23 @@ class GenericTrainer(BaseTrainer):
     def __enqueue_sample_during_training(self, fun: Callable):
         self.sample_queue.append(fun)
 
-    def __execute_sample_during_training(self):
+    def __execute_sample_during_training(self, train_progress: TrainProgress, train_device: torch.device):
         with PeakMemoryRecorder("sampling", enabled=False):
             for fun in self.sample_queue:
                 fun()
         self.sample_queue = []
+
+        # Every rank (gpus) enters this loop at a gradient-free boundary, even when its
+        # local timer/queue didn't request sampling. Conditional collectives here
+        # would deadlock against another rank's next training collective.
+        while True:
+            multi.sync_commands(self.commands)
+            if self.commands.get_stop_command():
+                break
+            sample_commands = self.commands.get_and_reset_sample_custom_commands()
+            if not sample_commands:
+                break
+            self.__sample_during_training(train_progress, train_device, sample_commands)
 
     def __sample_loop(
             self,
@@ -210,12 +233,15 @@ class GenericTrainer(BaseTrainer):
             folder_postfix: str = "",
             is_custom_sample: bool = False,
     ):
-        for i, sample_config in multi.distributed(
-            [(i, sample_config) for i, sample_config in enumerate(sample_config_list) if sample_config.enabled],
-            distribute=not self.config.samples_to_tensorboard and not ema_applied
-        ):
-            try:
-                safe_prompt = path_util.safe_filename(sample_config.prompt)
+        on_update_progress = self.callbacks.on_update_sample_custom_progress if is_custom_sample else self.callbacks.on_update_sample_default_progress
+
+        try:
+            jobs = []  # (sample_config, destination, index, prompt_label) for this rank's share
+            for i, sample_config in multi.distributed(
+                [(i, sample_config) for i, sample_config in enumerate(sample_config_list) if sample_config.enabled],
+                distribute=not self.config.samples_to_tensorboard and not ema_applied
+            ):
+                prompt_label = path_util.safe_filename(sample_config.prompt)
 
                 if is_custom_sample:
                     sample_dir = os.path.join(
@@ -227,47 +253,50 @@ class GenericTrainer(BaseTrainer):
                     sample_dir = os.path.join(
                         self.config.workspace_dir,
                         "samples",
-                        f"{str(i)} - {safe_prompt}{folder_postfix}",
+                        f"{str(i)} - {prompt_label}{folder_postfix}",
                     )
 
+                # custom samples all share the samples/custom dir (regular ones each get their own
+                # {i} - prompt dir), so add the index here - without it a batch that finishes within the
+                # same second shares one filename (timestamp + filename_string are identical) and overwrites.
+                sample_suffix = f"-{str(i)}" if is_custom_sample else ""
                 sample_path = os.path.join(
                     sample_dir,
-                    f"{self.config.get_timestamped_run_name()}-training-sample-{train_progress.filename_string()}"
+                    f"{self.config.get_timestamped_run_name()}-training-sample-{train_progress.filename_string()}{sample_suffix}"
                 )
-
-                def on_sample_default(sampler_output: ModelSamplerOutput):
-                    if self.config.samples_to_tensorboard and sampler_output.file_type == FileType.IMAGE:
-                        self.tensorboard.add_image(
-                            f"sample{str(i)} - {safe_prompt}", pil_to_tensor(sampler_output.data),  # noqa: B023
-                            train_progress.global_step
-                        )
-                    self.callbacks.on_sample_default(sampler_output)
-
-                def on_sample_custom(sampler_output: ModelSamplerOutput):
-                    self.callbacks.on_sample_custom(sampler_output)
-
-                on_sample = on_sample_custom if is_custom_sample else on_sample_default
-                on_update_progress = self.callbacks.on_update_sample_custom_progress if is_custom_sample else self.callbacks.on_update_sample_default_progress
-
-                self.model.eval()
 
                 sample_config = copy.copy(sample_config)
                 sample_config.from_train_config(self.config)
 
-                self.model_sampler.sample(
-                    sample_config=sample_config,
-                    destination=sample_path,
-                    image_format=self.config.sample_image_format,
-                    video_format=self.config.sample_video_format,
-                    audio_format=self.config.sample_audio_format,
-                    on_sample=on_sample,
+                jobs.append((sample_config, sample_path, i, prompt_label))
+
+            if jobs:
+                self.model.eval()
+
+                sampler_outputs = self.model_sampler.sample_all(
+                    [sample_config for sample_config, _, _, _ in jobs],
+                    [destination for _, destination, _, _ in jobs],
+                    self.config.sample_image_format,
+                    self.config.sample_video_format,
+                    self.config.sample_audio_format,
                     on_update_progress=on_update_progress,
                 )
-            except Exception:
-                traceback.print_exc()
-                tqdm.write("Error during sampling, proceeding without sampling")
 
-            torch_gc()
+                for (_, _, i, prompt_label), sampler_output in zip(jobs, sampler_outputs, strict=True):
+                    if is_custom_sample:
+                        self.callbacks.on_sample_custom(sampler_output)
+                    else:
+                        if self.config.samples_to_tensorboard and sampler_output.file_type == FileType.IMAGE:
+                            self.tensorboard.add_image(
+                                f"sample{str(i)} - {prompt_label}{folder_postfix}", pil_to_tensor(sampler_output.data),
+                                train_progress.global_step
+                            )
+                        self.callbacks.on_sample_default(sampler_output)
+        except Exception:
+            traceback.print_exc()
+            tqdm.write("Error during sampling, proceeding without sampling")
+
+        torch_gc()
 
     def __sample_during_training(
             self,
@@ -336,6 +365,32 @@ class GenericTrainer(BaseTrainer):
 
         torch_gc()
 
+    @staticmethod
+    def __validation_concept_labels(concepts: set[tuple[str, str, int]]) -> dict[tuple[str, str, int], str]:
+        labels = {}
+        for concept in sorted(concepts):
+            name, path, _ = concept
+            label = name.strip()
+            if not label:
+                label = next(folder for folder in reversed(path.split('/')) if folder and not re.fullmatch(
+                    r"(?:val|valid|validation)(?:[-_ ]?(?:set|data|dataset))?(?:[-_ ]?\d+)?",
+                    folder, re.IGNORECASE,
+                ))
+                label = label[:1].upper() + label[1:]
+            labels[concept] = label
+
+        reserved_labels = set(labels.values())
+        used_labels = set()
+        for concept, label in labels.items():
+            unique_label = label
+            suffix = 2
+            while unique_label in used_labels or (unique_label != label and unique_label in reserved_labels):
+                unique_label = f"{label} ({suffix})"
+                suffix += 1
+            labels[concept] = unique_label
+            used_labels.add(unique_label)
+        return labels
+
     def __validate(self, train_progress: TrainProgress):
         if self.__needs_validate(train_progress):
             self.validation_data_loader.get_data_set().start_next_epoch()
@@ -354,59 +409,71 @@ class GenericTrainer(BaseTrainer):
                 desc="validation_step",
                 total=current_epoch_length_validation)
 
-            accumulated_loss_per_concept = {}
-            concept_counts = {}
-            mapping_seed_to_label = {}
-            mapping_label_to_seed = {}
+            accumulated_loss_per_concept_task = {}
+            concept_task_counts = {}
 
             for validation_batch in step_tqdm_validation:
                 if self.__needs_gc(train_progress):
                     torch_gc()
 
-                with torch.no_grad():
-                    model_output_data = self.model_setup.predict(
-                        self.model, validation_batch, self.config, train_progress, deterministic=True)
-                    loss_validation = self.model_setup.calculate_loss(
-                        self.model, validation_batch, model_output_data, self.config)
+                losses = self.model_setup.calculate_validation_losses(
+                    self.model, validation_batch, self.config, train_progress)
 
                 # since validation batch size = 1
                 concept_name = validation_batch["concept_name"][0]
-                concept_path = validation_batch["concept_path"][0]
-                concept_seed = validation_batch["concept_seed"].item()
-                loss = loss_validation.item()
+                concept_path = os.path.normpath(validation_batch["concept_path"][0].replace('\\', '/')).replace('\\', '/')
+                concept_seed = int(validation_batch["concept_seed"][0])
+                concept = (concept_name, concept_path, concept_seed)
 
-                label = concept_name if concept_name else os.path.basename(concept_path)
-                # check and fix collision to display both graphs in tensorboard
-                if label in mapping_label_to_seed and mapping_label_to_seed[label] != concept_seed:
-                    suffix = 1
-                    new_label = f"{label}({suffix})"
-                    while new_label in mapping_label_to_seed and mapping_label_to_seed[new_label] != concept_seed:
-                        suffix += 1
-                        new_label = f"{label}({suffix})"
-                    label = new_label
+                for task, loss in losses.items():
+                    key = (concept, task)
+                    accumulated_loss_per_concept_task[key] = accumulated_loss_per_concept_task.get(key, 0) + loss
+                    concept_task_counts[key] = concept_task_counts.get(key, 0) + 1
 
-                if concept_seed not in mapping_seed_to_label:
-                    mapping_seed_to_label[concept_seed] = label
-                    mapping_label_to_seed[label] = concept_seed
+            report_per_concept = self.config.validation_report_per_concept
+            labels = self.__validation_concept_labels({concept for concept, _ in concept_task_counts}) \
+                if report_per_concept else {}
+            tag_losses = {}
+            tag_counts = {}
+            for (concept, task), total_loss in accumulated_loss_per_concept_task.items():
+                if report_per_concept:
+                    tag = f"{labels[concept]}: val_loss/step{task}" if task else f"{labels[concept]}: val_loss/loss"
+                else:
+                    tag = f"loss/validation_step/{task.removeprefix('-')}" if task else "loss/validation_step"
+                tag_losses[tag] = tag_losses.get(tag, 0) + total_loss
+                tag_counts[tag] = tag_counts.get(tag, 0) + concept_task_counts[(concept, task)]
 
-                accumulated_loss_per_concept[concept_seed] = accumulated_loss_per_concept.get(concept_seed, 0) + loss
-                concept_counts[concept_seed] = concept_counts.get(concept_seed, 0) + 1
-
-            for concept_seed, total_loss in accumulated_loss_per_concept.items():
-                average_loss = total_loss / concept_counts[concept_seed]
-
-                self.tensorboard.add_scalar(f"loss/validation_step/{mapping_seed_to_label[concept_seed]}",
-                                            average_loss,
+            for tag, total_loss in tag_losses.items():
+                self.tensorboard.add_scalar(tag,
+                                            total_loss / tag_counts[tag],
                                             train_progress.global_step)
 
-            if len(concept_counts) > 1:
-                total_loss = sum(accumulated_loss_per_concept[key] for key in concept_counts)
-                total_count = sum(concept_counts[key] for key in concept_counts)
+            if concept_task_counts:
+                total_loss = sum(accumulated_loss_per_concept_task[key] for key in concept_task_counts)
+                total_count = sum(concept_task_counts[key] for key in concept_task_counts)
                 total_average_loss = total_loss / total_count
 
-                self.tensorboard.add_scalar("loss/validation_step/total_average",
-                                            total_average_loss,
-                                            train_progress.global_step)
+                if report_per_concept or len(concept_task_counts) > 1:
+                    self.tensorboard.add_scalar("loss/avg_val_loss" if report_per_concept else "loss/validation_step/total_average",
+                                                total_average_loss,
+                                                train_progress.global_step)
+
+                self.__check_early_stopping(total_average_loss, train_progress)
+
+    def __check_early_stopping(self, loss: float, train_progress: TrainProgress):
+        if not self.config.validation or self.config.early_stopping_patience <= 0 or not math.isfinite(loss):
+            return
+
+        delta = self.config.early_stopping_min_delta or 0.0
+        if self.__early_stopping_loss is None or loss < self.__early_stopping_loss - delta:
+            self.__early_stopping_loss = loss
+            self.__early_stopping_epoch = train_progress.epoch
+        elif train_progress.epoch - self.__early_stopping_epoch >= self.config.early_stopping_patience:
+            tqdm.write(f"Early stopping: validation loss has not improved for {self.config.early_stopping_patience} epochs.")
+            if multi.is_enabled():
+                multi.global_commands.stop()
+            else:
+                self.commands.stop()
 
     def __save_backup_config(self, backup_path):
         config_path = os.path.join(backup_path, "onetrainer_config")
@@ -739,7 +806,7 @@ class GenericTrainer(BaseTrainer):
                     torch_gc()
 
                 if not has_gradient:
-                    self.__execute_sample_during_training()
+                    self.__execute_sample_during_training(train_progress, train_device)
                     backup = self.commands.get_and_reset_backup_command()
                     save = self.commands.get_and_reset_save_command()
                     if multi.is_master() and (backup or save):
@@ -861,45 +928,44 @@ class GenericTrainer(BaseTrainer):
         report_loss(*accum_loss_exchange.drain())
 
     def end(self):
-        if self.one_step_trained:
-            self.model.evict()
+        try:
+            if self.one_step_trained:
+                self.model.evict()
 
-            if self.config.backup_before_save and multi.is_master():
-                self.__backup(self.model.train_progress)
+                if self.config.backup_before_save and multi.is_master():
+                    self.__backup(self.model.train_progress)
 
-            # Special case for schedule-free optimizers.
-            if self.config.optimizer.optimizer.is_schedule_free:
-                torch.clear_autocast_cache()
-                self.model.optimizer.eval()
+                # Special case for schedule-free optimizers.
+                if self.config.optimizer.optimizer.is_schedule_free:
+                    torch.clear_autocast_cache()
+                    self.model.optimizer.eval()
 
+                if multi.is_master():
+                    self.callbacks.on_update_status("Saving the final model")
+
+                    if self.model.ema:
+                        self.model.ema.copy_ema_to(self.parameters, store_temp=False)
+                    save_path = get_output_model_destination(
+                        self.config.final_output_dir,
+                        self.config.run_name,
+                        self.config.output_model_format,
+                    )
+                    print("Saving " + save_path)
+
+                    self.model_saver.save(
+                        model=self.model,
+                        model_type=self.config.model_type,
+                        output_model_format=self.config.output_model_format,
+                        output_model_destination=save_path,
+                        dtype=self.config.output_dtype.torch_dtype()
+                    )
+
+            if self.model is not None:
+                self.model.evict()
+        finally:
             if multi.is_master():
-                self.callbacks.on_update_status("Saving the final model")
+                if self.tensorboard is not None:
+                    self.tensorboard.close()
 
-                if self.model.ema:
-                    self.model.ema.copy_ema_to(self.parameters, store_temp=False)
-                save_path = get_output_model_destination(
-                    self.config.final_output_dir,
-                    self.config.run_name,
-                    self.config.output_model_format,
-                )
-                print("Saving " + save_path)
-
-                self.model_saver.save(
-                    model=self.model,
-                    model_type=self.config.model_type,
-                    output_model_format=self.config.output_model_format,
-                    output_model_destination=save_path,
-                    dtype=self.config.output_dtype.torch_dtype()
-                )
-
-        if self.model is not None:
-            self.model.evict()
-
-        if multi.is_master():
-            self.tensorboard.close()
-
-            if self.config.tensorboard and not self.config.tensorboard_always_on:
-                super()._stop_tensorboard()
-
-        for handle in self.grad_hook_handles:
-            handle.remove()
+            for handle in self.grad_hook_handles:
+                handle.remove()

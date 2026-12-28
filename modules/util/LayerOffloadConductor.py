@@ -872,12 +872,12 @@ class LayerOffloadConductor:
 
     def evict(self, to_meta: bool = False) -> bool:
         # returns whether anything was actually evicted, so the caller can skip its gc when nothing moved.
-        # Nothing is resident while __materialized is False, so every transfer wait, device walk and collection
-        # below would be pure overhead - and materialize_only() evicts every part it doesn't want on each call,
-        # so in steady state most of these are repeat evictions of an already evicted part. The rollback in
-        # materialize() calls __evict_to_temp/__evict_to_meta directly and so is unaffected by this guard: it
-        # has to run precisely when __materialized is still False but weights are resident.
-        if not self.__materialized:
+        # Nothing is resident on train_device while __materialized is False, so a normal temp-device evict is
+        # a no-op; however, a to_meta=True evict still needs to drop weights that were previously parked on
+        # temp_device back to meta (when __materialized is False while _is_evicted(self.__module) is False).
+        # The rollback in materialize() calls __evict_to_temp/__evict_to_meta directly and so is unaffected by
+        # this guard: it has to run precisely when __materialized is still False but weights are resident.
+        if not self.__materialized and not (to_meta and not _is_evicted(self.__module)):
             return False
 
         torch_gc()

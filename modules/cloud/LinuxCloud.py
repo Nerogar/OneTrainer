@@ -12,6 +12,7 @@ from modules.util.commands.TrainCommands import TrainCommands
 from modules.util.config.TrainConfig import TrainConfig
 from modules.util.enum.CloudAction import CloudAction
 from modules.util.enum.CloudFileSync import CloudFileSync
+from modules.util.tensorboard_util import validate_tensorboard_port
 from modules.util.time_util import get_string_timestamp
 
 import fabric
@@ -23,6 +24,7 @@ class LinuxCloud(BaseCloud):
         self.connection=None
         self.callback_connection=None
         self.command_connection=None
+        self.tensorboard_tunnel=None
         self.tensorboard_tunnel_stop=None
 
         name=config.cloud.run_id if config.cloud.detach_trainer else get_string_timestamp()
@@ -108,21 +110,25 @@ class LinuxCloud(BaseCloud):
             self.connection.run(cmd_env + "&& ./install.sh", in_stream=False)
 
     def _make_tensorboard_tunnel(self):
-        self.tensorboard_tunnel_stop=threading.Event()
-        self.tensorboard_tunnel=fabric.tunnels.TunnelManager(
+        port = validate_tensorboard_port(self.config.tensorboard_port)
+        self.tensorboard_tunnel_stop = threading.Event()
+        self.tensorboard_tunnel = fabric.tunnels.TunnelManager(
             local_host='localhost',
-            local_port=self.config.tensorboard_port,
+            local_port=port,
             remote_host='localhost',
-            remote_port=self.config.tensorboard_port,
+            remote_port=port,
             transport=self.connection.client.get_transport(),
-            finished=self.tensorboard_tunnel_stop
+            finished=self.tensorboard_tunnel_stop,
         )
         self.tensorboard_tunnel.start()
-
 
     def close(self):
         if self.tensorboard_tunnel_stop is not None:
             self.tensorboard_tunnel_stop.set()
+        if self.tensorboard_tunnel is not None:
+            if self.tensorboard_tunnel.is_alive():
+                self.tensorboard_tunnel.join(timeout=2.0)
+            self.tensorboard_tunnel = None
         if self.callback_connection:
             self.callback_connection.close()
         if self.command_connection:

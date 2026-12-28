@@ -74,13 +74,18 @@ class BaseZImageSetup(
                 text_encoder_output=batch.get('text_encoder_hidden_state'),
                 text_encoder_dropout_probability=config.text_encoder.dropout_probability if not deterministic else None,
             )
+
+            if config.cep_gamma > 0 and not deterministic:
+                text_encoder_output = self._apply_conditional_embedding_perturbation(
+                    text_encoder_output, config.cep_gamma, generator
+                )
+
             scaled_latent_image = model.scale_latents(batch['latent_image'])
 
             latent_noise = self._create_noise(scaled_latent_image, config, generator)
 
             shift = model.calculate_timestep_shift(scaled_latent_image.shape[-2], scaled_latent_image.shape[-1])
-            timestep = self._get_timestep_discrete(
-                model.noise_scheduler.config['num_train_timesteps'],
+            timestep = self._get_timestep_continuous(
                 deterministic,
                 generator,
                 scaled_latent_image.shape[0],
@@ -88,18 +93,17 @@ class BaseZImageSetup(
                 shift = shift if config.dynamic_timestep_shifting else config.timestep_shift,
             )
 
-            scaled_noisy_latent_image, sigma = self._add_noise_discrete(
+            scaled_noisy_latent_image, sigma = self._add_noise_continuous(
                 scaled_latent_image,
                 latent_noise,
                 timestep,
-                model.noise_scheduler.timesteps,
             )
             latent_input = scaled_noisy_latent_image.unsqueeze(2).to(dtype=model.train_dtype.torch_dtype())
             latent_input_list = list(latent_input.unbind(dim=0))
 
             output_list = model.transformer(
                 latent_input_list,
-                (1000 - timestep) / 1000,
+                1.0 - sigma.flatten(),
                 text_encoder_output,
                 return_dict=True
             ).sample
@@ -139,8 +143,6 @@ class BaseZImageSetup(
             batch=batch,
             data=data,
             config=config,
-            train_device=self.train_device,
-            sigmas=model.noise_scheduler.sigmas,
         ).mean()
 
     def prepare_text_caching(self, model: ZImageModel, config: TrainConfig):

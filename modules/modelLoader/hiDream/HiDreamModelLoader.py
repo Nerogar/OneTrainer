@@ -85,9 +85,18 @@ class HiDreamModelLoader(
             subfolder="tokenizer_3",
         ) if include_text_encoder_3 else None
 
-        model.tokenizer_4 = LlamaTokenizerFast.from_pretrained(
-            text_encoder_4_model_name,
-        ) if include_text_encoder_4 else None
+        if include_text_encoder_4:
+            if text_encoder_4_model_name:
+                model.tokenizer_4 = LlamaTokenizerFast.from_pretrained(
+                    text_encoder_4_model_name,
+                )
+            else:
+                model.tokenizer_4 = LlamaTokenizerFast.from_pretrained(
+                    base_model_name,
+                    subfolder="tokenizer_4",
+                )
+        else:
+            model.tokenizer_4 = None
 
         model.noise_scheduler = FlowMatchEulerDiscreteScheduler.from_pretrained(
             base_model_name,
@@ -131,7 +140,7 @@ class HiDreamModelLoader(
             model.text_encoder_3 = None
 
         if include_text_encoder_4:
-            if text_encoder_4_model_name:
+            if text_encoder_4_model_name and not self._has_backup_subfolder("text_encoder_4"):
                 # override repo holds text_encoder_4 at its root, not in a base-model subfolder, so it bypasses
                 # _load_text_encoder (which always loads from a base-repo subfolder) and loads directly.
                 model.text_encoder_4, model.materialize_fn["text_encoder_4"] = self._load_transformers_sub_module(

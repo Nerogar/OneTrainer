@@ -1,5 +1,7 @@
 import json
+import traceback
 from abc import ABCMeta, abstractmethod
+from collections.abc import Callable
 from pathlib import Path
 
 from modules.util import path_util
@@ -10,6 +12,7 @@ from modules.util.config.TrainConfig import (
     TrainConfig,
     get_output_model_destination,
 )
+from modules.util.enum.TensorboardMode import TensorboardMode
 from modules.util.time_util import get_string_timestamp
 
 
@@ -18,7 +21,12 @@ class BaseCloud(metaclass=ABCMeta):
         super().__init__()
         self.config = config
         self.file_sync=None
+        self.on_tensorboard_error: Callable[[str], None] | None = None
 
+    def _report_tensorboard_error(self, message: str):
+        print(message)
+        if self.on_tensorboard_error is not None:
+            self.on_tensorboard_error(message)
 
     def setup(self):
         self._connect()
@@ -26,8 +34,14 @@ class BaseCloud(metaclass=ABCMeta):
         if (self.config.cloud.install_onetrainer or self.config.cloud.update_onetrainer) and not self.can_reattach():
             self._install_onetrainer(update=self.config.cloud.update_onetrainer)
 
-        if self.config.cloud.tensorboard_tunnel:
-            self._make_tensorboard_tunnel()
+        if self.config.cloud.tensorboard_tunnel and self.config.tensorboard_mode != TensorboardMode.OFF:
+            try:
+                self._make_tensorboard_tunnel()
+            except Exception as exc:
+                traceback.print_exc()
+                self._report_tensorboard_error(
+                    f"Failed to start TensorBoard tunnel on port {self.config.tensorboard_port}: {exc}"
+                )
 
     def download_output_model(self, local_output_dir: str):
         remote = Path(get_output_model_destination(
@@ -53,6 +67,7 @@ class BaseCloud(metaclass=ABCMeta):
 
     def upload_config(self,commands : TrainCommands=None):
         local_config_path=Path(self.config.local_workspace_dir,f"remote_config-{get_string_timestamp()}.json")
+        local_config_path.parent.mkdir(parents=True, exist_ok=True)
         #no need to upload secrets - hugging face token is transferred via environment variable:
         with local_config_path.open(mode="w") as f:
             json.dump(self.config.to_pack_dict(secrets=False), f, indent=4)

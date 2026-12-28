@@ -73,6 +73,11 @@ class BaseErnieSetup(
                 text_encoder_dropout_probability=config.text_encoder.dropout_probability if not deterministic else None,
             )
 
+            if config.cep_gamma > 0 and not deterministic:
+                text_encoder_output = self._apply_conditional_embedding_perturbation(
+                    text_encoder_output, config.cep_gamma, generator
+                )
+
             # Patchify: [B, 32, H, W] -> [B, 128, H/2, W/2]
             patchified_latent_image = model.patchify_latents(batch['latent_image'].float())
             # calculate_timestep_shift patchifies by 2 internally, so its token count is over the raw VAE latent dims.
@@ -83,8 +88,7 @@ class BaseErnieSetup(
             latent_noise = self._create_noise(scaled_latent_image, config, generator)
 
             shift = model.calculate_timestep_shift(latent_height, latent_width)
-            timestep = self._get_timestep_discrete(
-                model.noise_scheduler.config['num_train_timesteps'],
+            timestep = self._get_timestep_continuous(
                 deterministic,
                 generator,
                 scaled_latent_image.shape[0],
@@ -92,16 +96,15 @@ class BaseErnieSetup(
                 shift=shift if config.dynamic_timestep_shifting else config.timestep_shift,
             )
 
-            scaled_noisy_latent_image, sigma = self._add_noise_discrete(
+            scaled_noisy_latent_image, sigma = self._add_noise_continuous(
                 scaled_latent_image,
                 latent_noise,
                 timestep,
-                model.noise_scheduler.timesteps,
             )
 
             predicted_flow = model.transformer(
                 hidden_states=scaled_noisy_latent_image.to(dtype=model.train_dtype.torch_dtype()),
-                timestep=timestep,
+                timestep=sigma.flatten() * model.noise_scheduler.config['num_train_timesteps'],
                 text_bth=text_encoder_output.to(dtype=model.train_dtype.torch_dtype()),
                 text_lens=text_lens,
                 return_dict=False,
@@ -140,8 +143,6 @@ class BaseErnieSetup(
             batch=batch,
             data=data,
             config=config,
-            train_device=self.train_device,
-            sigmas=model.noise_scheduler.sigmas,
         ).mean()
 
     def prepare_text_caching(self, model: ErnieModel, config: TrainConfig):

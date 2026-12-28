@@ -64,5 +64,4 @@ class EmbeddingLoaderMixin(metaclass=ABCMeta):
                     model.embedding_state_dicts[embedding_name.uuid] = \
                         self.__load_embedding(embedding_name.model_name)
                 except Exception as e2:
-                    e2.__cause__ = e1
-                    raise Exception(f"could not load embedding: {embedding_name}") from e2
+                    raise ExceptionGroup(f"could not load embedding: {embedding_name}", [e1, e2]) from None

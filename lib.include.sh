@@ -17,11 +17,6 @@ export OT_CUDA_LOWMEM_MODE="${OT_CUDA_LOWMEM_MODE:-false}"
 export OT_PLATFORM="${OT_PLATFORM:-detect}"
 export OT_SCRIPT_DEBUG="${OT_SCRIPT_DEBUG:-false}"
 
-# Internal environment variables.
-# NOTE: Version check supports "3", "3.1" and "3.1.5" specifier formats.
-export OT_PYTHON_VERSION_MINIMUM="3.10"
-export OT_PYTHON_VERSION_TOO_HIGH="3.14"
-export OT_UPDATE_METADATA_FILE="${SCRIPT_DIR}/update.var"
 export OT_HOST_OS="$(uname -s)"
 
 # Force PyTorch to use fallbacks on Mac systems.
@@ -64,52 +59,6 @@ function print_command {
     printf "[OneTrainer] + %s\n" "$(escape_shell_command "$@")"
 }
 
-# Retrieves the most recent Git commit's hash.
-function get_current_git_hash {
-    # NOTE: Will not detect local code changes, only the newest commit's hash.
-    git rev-parse HEAD
-}
-
-# Writes update-check metadata to disk.
-function save_update_metadata {
-    get_current_git_hash >"${OT_UPDATE_METADATA_FILE}"
-}
-
-# Checks whether the current Git state matches the last-seen metadata state.
-function is_update_metadata_changed {
-    if [[ -f "${OT_UPDATE_METADATA_FILE}" ]]; then
-        local saved_hash="$(<"${OT_UPDATE_METADATA_FILE}")"
-        local current_hash="$(get_current_git_hash)"
-        print_debug "Saved Metadata Hash=\"${saved_hash}\", Current Hash=\"${current_hash}\""
-        if [[ "${saved_hash}" == "${current_hash}" ]]; then
-            # Signal "failure", meaning "metadata is NOT outdated, abort".
-            return 1
-        fi
-    fi
-
-    return 0
-}
-
-# Escapes all special regex characters in string.
-function regex_escape {
-    sed 's/[][\.|$(){}?+*^]/\\&/g' <<<"$*"
-}
-
-# Resolves the absolute path for an absolute or relative input path.
-function absolute_path {
-    if [[ -z "$1" ]]; then
-        print_error "absolute_path requires 1 argument."
-        return 1
-    fi
-
-    if [[ ! -d "$1" ]]; then
-        print_error "absolute_path argument is not a directory: \"$1\"."
-        return 1
-    fi
-
-    echo "$(cd -- "$1" &>/dev/null && pwd)"
-}
-
 # Checks if a command exists and is executable.
 function can_exec {
     if [[ -z "$1" ]]; then
@@ -130,6 +79,33 @@ function can_exec {
 function run_cmd {
     print_command "$@"
     "$@"
+}
+
+function has_intel_gpu {
+    local node vendor device
+
+    # Require an active XPU-capable Intel (0x8086) DRM render node exposed in /dev/dri,
+    # excluding legacy HD/UHD/Iris iGPUs.
+    for node in /sys/class/drm/renderD*; do
+        if [[ -c "/dev/dri/${node##*/}" && -r "$node/device/vendor" ]] &&
+           read -r vendor < "$node/device/vendor" &&
+           [[ "$vendor" == "0x8086" ]]; then
+            # Modern/future Intel GPUs bind to the xe driver; for i915-era GPUs,
+            # match Arc Alchemist/Flex (0x569*-0x56c*), Data Center Max (0x0bd*),
+            # Core Ultra Meteor/Arrow Lake (0x7d*), Lunar Lake (0x64a*/0x64b*), and Battlemage (0xe2*).
+            if [[ "$node/device/driver" -ef /sys/bus/pci/drivers/xe ]]; then
+                return 0
+            elif [[ -r "$node/device/device" ]] && read -r device < "$node/device/device"; then
+                case "$device" in
+                    0x569*|0x56a*|0x56b*|0x56c*|0x0bd*|0x7d*|0x64a*|0x64b*|0xe2*)
+                        return 0
+                        ;;
+                esac
+            fi
+        fi
+    done
+
+    return 1
 }
 
 function get_platform {
@@ -160,6 +136,9 @@ function get_platform {
         elif [[ -e "/dev/kfd" ]]; then
             # AMD graphics.
             platform="rocm"
+        elif has_intel_gpu; then
+            # Intel GPU:
+            platform="xpu"
         else
             # No GPU acceleration.
             platform="cpu"

@@ -311,6 +311,27 @@ class HFModelLoaderMixin(metaclass=ABCMeta):
     def __init__(self):
         super().__init__()
         self.__validated_hf_repositories: set[str] = set()
+        self._backup_path: str = ""
+        self._backup_base_model: str = ""
+        self._loaded_backup_subfolders: set[str] = set()
+
+    def set_backup_context(self, backup_path: str, base_model_name: str):
+        self._backup_path = backup_path
+        self._backup_base_model = base_model_name
+        self._loaded_backup_subfolders = set()
+
+    def _has_backup_subfolder(self, subfolder: str) -> bool:
+        return bool(self._backup_path and subfolder and os.path.isdir(os.path.join(self._backup_path, subfolder)))
+
+    def _resolve_backup_source(
+            self,
+            pretrained_model_name_or_path: str,
+            subfolder: str | None,
+    ) -> tuple[str, str | None]:
+        if pretrained_model_name_or_path == self._backup_base_model and self._has_backup_subfolder(subfolder):
+            self._loaded_backup_subfolders.add(subfolder)
+            return self._backup_path, subfolder
+        return pretrained_model_name_or_path, subfolder
 
     @staticmethod
     def __normalize_hf_repo_id(repo_id: str) -> str:
@@ -461,7 +482,8 @@ class HFModelLoaderMixin(metaclass=ABCMeta):
             new_state_dict = {}
             for k, v in state_dict.items():
                 new_k, _ = rename_source_key(
-                    k, weight_renamings, [], prefix=sub_module.base_model_prefix, meta_state_dict=meta_state_dict,
+                    k, weight_renamings, [],
+                    base_model_prefix=sub_module.base_model_prefix, meta_state_dict=meta_state_dict,
                 )
                 new_state_dict[new_k] = v
             state_dict = new_state_dict
@@ -530,6 +552,7 @@ class HFModelLoaderMixin(metaclass=ABCMeta):
             subfolder: str = "",
             stream_from_disk: bool | None = None,
     ):
+        pretrained_model_name_or_path, subfolder = self._resolve_backup_source(pretrained_model_name_or_path, subfolder)
         self._validate_hf_repo_access(pretrained_model_name_or_path)
 
         # stream_from_disk None means the caller never streams this sub-module, and a bare module is returned.
@@ -598,7 +621,8 @@ class HFModelLoaderMixin(metaclass=ABCMeta):
             source_key_map = {}
             for key, file in key_to_file.items():
                 renamed = rename_source_key(
-                    key, weight_renamings, [], prefix=sub_module.base_model_prefix, meta_state_dict=meta_state_dict,
+                    key, weight_renamings, [],
+                    base_model_prefix=sub_module.base_model_prefix, meta_state_dict=meta_state_dict,
                 )[0]
                 renamed_key_to_file[renamed] = file
                 source_key_map[renamed] = key
@@ -670,6 +694,7 @@ class HFModelLoaderMixin(metaclass=ABCMeta):
             quantization: QuantizationConfig | None = None,
             stream_from_disk: bool | None = None,
     ):
+        pretrained_model_name_or_path, subfolder = self._resolve_backup_source(pretrained_model_name_or_path, subfolder)
         self._validate_hf_repo_access(pretrained_model_name_or_path)
 
         # stream_from_disk None means the caller never streams this sub-module, and a bare module is returned.

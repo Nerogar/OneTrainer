@@ -84,6 +84,18 @@ function Invoke-Run {
 
 #region Platform Detection
 
+function Test-IntelGpu {
+    # Require a working Intel Arc or Data Center GPU (excludes legacy Intel HD/UHD/Iris iGPUs).
+    $hasIntel = Get-CimInstance -ClassName Win32_VideoController -ErrorAction SilentlyContinue |
+        Where-Object {
+            $_.PNPDeviceID -match 'VEN_8086\b' -and
+            $_.ConfigManagerErrorCode -eq 0 -and
+            $_.Name -match '\b(Arc|Data Center GPU)\b'
+        }
+
+    return [bool]$hasIntel
+}
+
 function Get-Platform {
     $platform = $env:OT_PLATFORM
     if ($platform -ne "detect") {
@@ -106,8 +118,21 @@ function Get-Platform {
         return "cuda12"
     }
 
-    # fallback to cpu, rocm not supported officially.
-    Write-OTDebug "No supported CUDA GPU detected, falling back to CPU. ROCM is not officially supported on Windows by OneTrainer."
+    # check if AMD
+    if (Test-CommandExists "hipInfo") {
+        Write-OTDebug "AMD GPU detected via hipInfo."
+        Write-OTDebug "ROCm is experimental on Windows."
+        return "rocm"
+    }
+
+    # check if Intel
+    if (Test-IntelGpu) {
+        Write-OTDebug "Intel GPU detected."
+        Write-OTDebug "XPU is experimental on Windows."
+        return "xpu"
+    }
+
+    Write-OTDebug "No supported GPU detected, falling back to CPU."
     return "cpu"
 }
 
@@ -119,7 +144,7 @@ function Get-OrUpdatePixi {
     param([Parameter(Position = 0)][string]$Action)
     if (-not (Test-CommandExists "pixi")) {
         Write-OTDebug "pixi not found, attempting prepend to PATH."
-        $pixiBinDir = Join-Path "$env:USERPROFILE" .pixi bin
+        $pixiBinDir = Join-Path "$env:USERPROFILE" ".pixi\bin"
         $env:Path = "$pixiBinDir;$env:PATH"
     }
     if (Test-CommandExists "pixi") {

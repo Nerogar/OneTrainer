@@ -110,8 +110,6 @@ OPTIMIZER_DEFAULT_PARAMETERS = {
         "amsgrad": False,
         "optim_bits": 32,
         "min_8bit_size": 4096,
-        "percentile_clipping": 100,
-        "block_wise": True,
         "is_paged": False,
     },
     Optimizer.MUON: {
@@ -165,8 +163,6 @@ OPTIMIZER_DEFAULT_PARAMETERS = {
         "adam_w_mode": True,
         "optim_bits": 32,
         "min_8bit_size": 4096,
-        "percentile_clipping": 100,
-        "block_wise": False,
         "max_unorm": 1.0,
     },
     Optimizer.LAMB_8BIT: {
@@ -178,8 +174,6 @@ OPTIMIZER_DEFAULT_PARAMETERS = {
         "amsgrad": False,
         "adam_w_mode": True,
         "min_8bit_size": 4096,
-        "percentile_clipping": 100,
-        "block_wise": False,
         "max_unorm": 1.0,
     },
     Optimizer.LARS: {
@@ -189,7 +183,6 @@ OPTIMIZER_DEFAULT_PARAMETERS = {
         "nesterov": False,
         "optim_bits": 32,
         "min_8bit_size": 4096,
-        "percentile_clipping": 100,
         "max_unorm": 0.02,
     },
     Optimizer.LARS_8BIT: {
@@ -198,7 +191,6 @@ OPTIMIZER_DEFAULT_PARAMETERS = {
         "weight_decay": 0,
         "nesterov": False,
         "min_8bit_size": 4096,
-        "percentile_clipping": 100,
         "max_unorm": 0.02,
     },
     Optimizer.LION_8BIT: {
@@ -206,8 +198,6 @@ OPTIMIZER_DEFAULT_PARAMETERS = {
         "beta2": 0.999,
         "weight_decay": 0,
         "min_8bit_size": 4096,
-        "percentile_clipping": 100,
-        "block_wise": True,
         "is_paged": False,
     },
     Optimizer.RMSPROP: {
@@ -218,8 +208,6 @@ OPTIMIZER_DEFAULT_PARAMETERS = {
         "centered": False,
         "optim_bits": 32,
         "min_8bit_size": 4096,
-        "percentile_clipping": 100,
-        "block_wise": True,
     },
     Optimizer.RMSPROP_8BIT: {
         "alpha": 0.99,
@@ -228,8 +216,6 @@ OPTIMIZER_DEFAULT_PARAMETERS = {
         "momentum": 0,
         "centered": False,
         "min_8bit_size": 4096,
-        "percentile_clipping": 100,
-        "block_wise": True,
     },
     Optimizer.SCHEDULE_FREE_ADAMW: {
         "beta1": 0.9,
@@ -453,7 +439,6 @@ OPTIMIZER_DEFAULT_PARAMETERS = {
         "cautious_wd": False,
         "scaled_wd": False,
         "weight_decay": 0.0,
-        "nnmf_factor": False,
         "stochastic_rounding": True,
         "compile": False,
         "fused_back_pass": False,
@@ -461,6 +446,7 @@ OPTIMIZER_DEFAULT_PARAMETERS = {
         "spectral_normalization": False,
         "centered_wd": 0.0,
         "centered_wd_mode": "full",
+        "state_precision": "auto",
     },
     Optimizer.MUON_ADV: {
         "beta1": 0.9,

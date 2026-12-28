@@ -26,6 +26,7 @@ from modules.util.enum.ModelFormat import ModelFormat
 from modules.util.enum.ModelType import ModelType, PeftType
 from modules.util.enum.Optimizer import Optimizer
 from modules.util.enum.RunNameMode import RunNameMode
+from modules.util.enum.TensorboardMode import TensorboardMode
 from modules.util.enum.TimestepDistribution import TimestepDistribution
 from modules.util.enum.TimeUnit import TimeUnit
 from modules.util.enum.TrainingMethod import TrainingMethod
@@ -40,6 +41,16 @@ import friendlywords
 
 class RemovedOptimizerError(ValueError):
     pass
+
+
+def parse_validation_timesteps(value: str) -> list[int]:
+    try:
+        timesteps = [int(part.strip()) for part in value.split(',')]
+    except ValueError as e:
+        raise ValueError("Enter comma-separated whole numbers between 0 and 999 (for example, 100,499,900)") from e
+    if any(timestep < 0 or timestep > 999 for timestep in timesteps):
+        raise ValueError("Validation timesteps must be between 0 and 999")
+    return list(dict.fromkeys(timesteps))
 
 
 TIMESTAMP_SUFFIX_RE = re.compile(r"(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})$")
@@ -94,7 +105,6 @@ class TrainOptimizerConfig(BaseConfig):
     beta2: float
     beta3: float
     bias_correction: bool
-    block_wise: bool
     capturable: bool
     centered: bool
     clip_threshold: float
@@ -120,7 +130,6 @@ class TrainOptimizerConfig(BaseConfig):
     momentum: float
     nesterov: bool
     optim_bits: int
-    percentile_clipping: int
     r: float
     relative_step: bool
     safeguard_warmup: bool
@@ -221,7 +230,7 @@ class TrainOptimizerConfig(BaseConfig):
                 settings["orthogonal_gradient"] = "flattened" if ortho else "disabled"
 
             if str(optimizer) in {
-                "ADAMW_ADV", "ADOPT_ADV", "SIGNSGD_ADV", "MUON_ADV", "ADAMUON_ADV",
+                "ADAMW_ADV", "ADOPT_ADV", "SIGNSGD_ADV", "MUON_ADV", "ADAMUON_ADV", "LION_ADV",
             } and settings.get("nnmf_factor", False):
                 # Preserve an explicitly selected non-default storage format.
                 if settings.get("state_precision", "auto") in (None, "auto"):
@@ -253,7 +262,6 @@ class TrainOptimizerConfig(BaseConfig):
         data.append(("beta2", None, float, True))
         data.append(("beta3", None, float, True))
         data.append(("bias_correction", False, bool, False))
-        data.append(("block_wise", False, bool, False))
         data.append(("capturable", False, bool, False))
         data.append(("centered", False, bool, False))
         data.append(("clip_threshold", None, float, True))
@@ -279,7 +287,6 @@ class TrainOptimizerConfig(BaseConfig):
         data.append(("momentum", None, float, True))
         data.append(("nesterov", False, bool, False))
         data.append(("optim_bits", None, int, True))
-        data.append(("percentile_clipping", None, int, True))
         data.append(("r", None, float, True))
         data.append(("relative_step", False, bool, False))
         data.append(("safeguard_warmup", False, bool, False))
@@ -484,13 +491,16 @@ class TrainConfig(BaseConfig):
     cache_dir: str
     huggingface_cache_dir: str
     offline_mode: bool
-    tensorboard: bool
+    tensorboard_mode: TensorboardMode
     tensorboard_expose: bool
-    tensorboard_always_on: bool
-    tensorboard_port: str
+    tensorboard_port: int
     validation: bool
+    validation_timesteps: str
+    validation_report_per_concept: bool
     validate_after: float
     validate_after_unit: TimeUnit
+    early_stopping_patience: int
+    early_stopping_min_delta: float | None
     continue_last_backup: bool
     prevent_overwrites: bool
     auto_correct_input: bool
@@ -522,6 +532,7 @@ class TrainConfig(BaseConfig):
     aspect_ratio_bucketing: bool
     latent_caching: bool
     clear_cache_before_training: bool
+    skip_corrupt_images: bool
 
     # training settings
     learning_rate_scheduler: LearningRateScheduler
@@ -539,6 +550,7 @@ class TrainConfig(BaseConfig):
     ema: EMAMode
     ema_decay: float
     ema_update_step_interval: int
+    ema_stochastic_rounding: bool
     dataloader_threads: int
     train_device: str
     temp_device: str
@@ -577,6 +589,7 @@ class TrainConfig(BaseConfig):
     timestep_distribution: TimestepDistribution
     min_noising_strength: float
     max_noising_strength: float
+    cep_gamma: float
 
     noising_weight: float
     noising_bias: float
@@ -661,6 +674,7 @@ class TrainConfig(BaseConfig):
     dora_oft: bool
     oft_scaled: bool
     oft_clipped_norm: float | None
+    oft_matrix_exp: bool
 
     # lokr
     lokr_dim: int
@@ -707,7 +721,7 @@ class TrainConfig(BaseConfig):
     def __init__(self, data: list[(str, Any, type, bool)]):
         super().__init__(
             data,
-            config_version=13,
+            config_version=14,
             config_migrations={
                 0: self.__migration_0,
                 1: self.__migration_1,
@@ -722,6 +736,7 @@ class TrainConfig(BaseConfig):
                 10: self.__migration_10,
                 11: self.__migration_11,
                 12: self.__migration_12,
+                13: self.__migration_13,
             }
         )
 
@@ -1027,6 +1042,19 @@ class TrainConfig(BaseConfig):
         migrated_data.setdefault("oft_clipped_norm", None)
         return migrated_data
 
+    def __migration_13(self, data: dict) -> dict:
+        migrated_data = data.copy()
+        tensorboard = migrated_data.pop("tensorboard", True)
+        tensorboard_always_on = migrated_data.pop("tensorboard_always_on", False)
+        if "tensorboard_mode" not in migrated_data:
+            if tensorboard_always_on:
+                migrated_data["tensorboard_mode"] = str(TensorboardMode.ALWAYS_ON)
+            elif tensorboard:
+                migrated_data["tensorboard_mode"] = str(TensorboardMode.TRAIN_ONLY)
+            else:
+                migrated_data["tensorboard_mode"] = str(TensorboardMode.OFF)
+        return migrated_data
+
     def model_part_configs(self) -> list[TrainModelPartConfig]:
         # the per-part configs for the components this model_type actually has. Avoids "phantom" parts whose
         # fields keep their defaults (train=True) or migrated offload values but don't exist in the model.
@@ -1124,6 +1152,9 @@ class TrainConfig(BaseConfig):
         else:
             return self.additional_embeddings
 
+    def parse_validation_timesteps(self) -> list[int]:
+        return parse_validation_timesteps(self.validation_timesteps)
+
     def get_timestamped_run_name(self) -> str:
         """Name a saved artifact by its save time without duplicating the default run timestamp."""
         timestamp = get_string_timestamp()
@@ -1218,13 +1249,16 @@ class TrainConfig(BaseConfig):
         data.append(("cache_dir", "workspace-cache/run", str, False))
         data.append(("huggingface_cache_dir", "", str, False))
         data.append(("offline_mode", False, bool, False))
-        data.append(("tensorboard", True, bool, False))
+        data.append(("tensorboard_mode", TensorboardMode.TRAIN_ONLY, TensorboardMode, False))
         data.append(("tensorboard_expose", False, bool, False))
-        data.append(("tensorboard_always_on", False, bool, False))
         data.append(("tensorboard_port", 6006, int, False))
         data.append(("validation", False, bool, False))
+        data.append(("validation_timesteps", "499", str, False))
+        data.append(("validation_report_per_concept", False, bool, False))
         data.append(("validate_after", 1, int, False))
         data.append(("validate_after_unit", TimeUnit.EPOCH, TimeUnit, False))
+        data.append(("early_stopping_patience", 0, int, False))
+        data.append(("early_stopping_min_delta", None, float, True))
         data.append(("continue_last_backup", False, bool, False))
         data.append(("prevent_overwrites", False, bool, False))
         data.append(("auto_correct_input", True, bool, False))
@@ -1256,6 +1290,7 @@ class TrainConfig(BaseConfig):
         data.append(("aspect_ratio_bucketing", True, bool, False))
         data.append(("latent_caching", True, bool, False))
         data.append(("clear_cache_before_training", True, bool, False))
+        data.append(("skip_corrupt_images", True, bool, False))
 
         # training settings
         data.append(("learning_rate_scheduler", LearningRateScheduler.CONSTANT, LearningRateScheduler, False))
@@ -1271,6 +1306,7 @@ class TrainConfig(BaseConfig):
         data.append(("ema", EMAMode.OFF, EMAMode, False))
         data.append(("ema_decay", 0.999, float, False))
         data.append(("ema_update_step_interval", 5, int, False))
+        data.append(("ema_stochastic_rounding", True, bool, False))
         data.append(("dataloader_threads", 2, int, False))
         data.append(("train_device", default_device.type, str, False))
         data.append(("temp_device", "cpu", str, False))
@@ -1308,6 +1344,7 @@ class TrainConfig(BaseConfig):
         data.append(("noising_bias", 0.0, float, False))
         data.append(("timestep_shift", 1.0, float, False))
         data.append(("dynamic_timestep_shifting", False, bool, False))
+        data.append(("cep_gamma", 0.0, float, False))
 
 
         # unet
@@ -1445,6 +1482,7 @@ class TrainConfig(BaseConfig):
         data.append(("dora_oft", False, bool, False))
         data.append(("oft_scaled", False, bool, False))
         data.append(("oft_clipped_norm", None, float, True))
+        data.append(("oft_matrix_exp", False, bool, False))
 
         # lokr
         data.append(("lokr_dim", 16, int, False))
