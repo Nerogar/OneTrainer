@@ -98,20 +98,29 @@ class MossSampler(BaseModelSampler):
                 extra_step_kwargs["generator"] = generator
 
             self.model.materialize_only("transformer")
-            for i, timestep in enumerate(tqdm(timesteps, desc="sampling")):
-                latent_model_input = torch.cat([latent_image] * batch_size)
-                expanded_timestep = timestep.expand(batch_size)
-                noise_pred = transformer(
-                    hidden_states=latent_model_input.to(dtype=self.model.train_dtype.torch_dtype()),
-                    encoder_hidden_states=combined_prompt_embedding.to(dtype=self.model.train_dtype.torch_dtype()),
-                    timestep=expanded_timestep,
-                    encoder_attention_mask=text_attention_mask,
+            # the reference pipeline skips DiT block 22 in the negative branch only,
+            # which needs separate forwards (skip_layers applies to a whole call);
+            # the transformer loops over samples internally, so this costs nothing
+            positive_embedding, negative_embedding = combined_prompt_embedding.chunk(2) if cfg_scale > 1.0 else (combined_prompt_embedding, None)
+            positive_mask, negative_mask = text_attention_mask.chunk(2) if cfg_scale > 1.0 else (text_attention_mask, None)
+
+            def _predict(encoder_hidden_states, encoder_attention_mask, skip_layers=None):
+                return transformer(
+                    hidden_states=latent_image.to(dtype=self.model.train_dtype.torch_dtype()),
+                    encoder_hidden_states=encoder_hidden_states.to(dtype=self.model.train_dtype.torch_dtype()),
+                    timestep=timestep,
+                    encoder_attention_mask=encoder_attention_mask,
                     return_dict=False,
-                )[0]
+                    skip_layers=skip_layers,
+                )[0].float()
+
+            for i, timestep in enumerate(tqdm(timesteps, desc="sampling")):
+                noise_pred = _predict(positive_embedding, positive_mask)
 
                 if cfg_scale > 1.0:
-                    noise_pred_positive, noise_pred_negative = noise_pred.chunk(2)
-                    noise_pred = noise_pred_negative + cfg_scale * (noise_pred_positive - noise_pred_negative)
+                    # CFG against the weakened unconditional prediction, as the reference does
+                    noise_pred_negative = _predict(negative_embedding, negative_mask, skip_layers=(22,))
+                    noise_pred = noise_pred_negative + cfg_scale * (noise_pred - noise_pred_negative)
 
                 latent_image = noise_scheduler.step(noise_pred, timestep, latent_image, return_dict=False, **extra_step_kwargs)[0]
 
