@@ -671,7 +671,9 @@ def create_optimizer(
                 adam_config = optimizer_config.muon_adam_config
                 adam_config_dict = adam_config if isinstance(adam_config, dict) else adam_config.to_dict()
 
-                valid_adam_keys = {k for k in inspect.signature(Muon_adv.__init__).parameters if k.startswith('adam_')}
+                # the aux Adam window stores use_bias_correction without showing it, as the generic default False;
+                # the aux Adam keeps Muon_adv's own default instead
+                valid_adam_keys = {k for k in inspect.signature(Muon_adv.__init__).parameters if k.startswith('adam_')} - {'adam_use_bias_correction'}
                 adam_kwargs = {
                     key: adam_config_dict[key.removeprefix('adam_')]
                     for key in valid_adam_keys
@@ -727,7 +729,9 @@ def create_optimizer(
                 # Handle both dict (from JSON/Config) and Object (legacy/runtime)
                 adam_config_dict = adam_config if isinstance(adam_config, dict) else adam_config.to_dict()
 
-                valid_adam_keys = {k for k in inspect.signature(AdaMuon_adv.__init__).parameters if k.startswith('adam_')}
+                # the aux Adam window stores use_bias_correction without showing it, as the generic default False;
+                # the aux Adam keeps AdaMuon_adv's own default instead
+                valid_adam_keys = {k for k in inspect.signature(AdaMuon_adv.__init__).parameters if k.startswith('adam_')} - {'adam_use_bias_correction'}
                 adam_kwargs = {
                     key: adam_config_dict[key.removeprefix('adam_')]
                     for key in valid_adam_keys
