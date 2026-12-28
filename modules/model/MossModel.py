@@ -183,9 +183,9 @@ class MossModel(BaseModel):
 
     @staticmethod
     def _pad_unconditional(value: Tensor, unconditional: Tensor, mask: Tensor) -> Tensor:
-        unconditional = unconditional[..., :value.shape[-1]]
-        if unconditional.shape[-1] < value.shape[-1]:
-            unconditional = F.pad(unconditional, (0, value.shape[-1] - unconditional.shape[-1]))
+        unconditional = unconditional[..., :value.shape[-2], :]
+        if unconditional.shape[-2] < value.shape[-2]:
+            unconditional = F.pad(unconditional, (0, 0, 0, value.shape[-2] - unconditional.shape[-2]))
         unconditional = unconditional.to(device=value.device, dtype=value.dtype)
         return torch.where(mask.to(value.device).view(-1, 1, 1), unconditional, value)
 
