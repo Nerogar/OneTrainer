@@ -203,7 +203,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-64-2.34-h087de78_3.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://download-r2.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp313-cp313-manylinux_2_28_x86_64.whl
       - pypi: https://download-r2.pytorch.org/whl/cpu/torchvision-0.29.2%2Bcpu-py3-none-manylinux_2_28_x86_64.whl
@@ -491,7 +491,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/tk-8.6.13-hbeba79b_4.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/zstd-1.5.7-hf451053_7.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://download-r2.pytorch.org/whl/cpu/torch-2.15.0-cp313-cp313-macosx_14_0_arm64.whl
       - pypi: https://download-r2.pytorch.org/whl/cpu/torchvision-0.29.2-py3-none-macosx_14_0_arm64.whl
@@ -753,7 +753,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.51.36247-hb06f545_44.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/vcomp14-14.51.36247-h1c3f1cb_44.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://download-r2.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp313-cp313-win_amd64.whl
       - pypi: https://download-r2.pytorch.org/whl/cpu/torchvision-0.29.2%2Bcpu-py3-none-win_amd64.whl
@@ -1122,7 +1122,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-64-2.34-h087de78_3.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://download-r2.pytorch.org/whl/cu126/torch-2.14.1%2Bcu126-cp313-cp313-manylinux_2_28_x86_64.whl
       - pypi: https://download-r2.pytorch.org/whl/cu126/torchvision-0.29.1%2Bcu126-cp313-cp313-manylinux_2_28_x86_64.whl
@@ -1399,7 +1399,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.51.36247-hb06f545_44.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/vcomp14-14.51.36247-h1c3f1cb_44.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://download-r2.pytorch.org/whl/cu126/torch-2.14.1%2Bcu126-cp313-cp313-win_amd64.whl
       - pypi: https://download-r2.pytorch.org/whl/cu126/torchvision-0.29.1%2Bcu126-cp313-cp313-win_amd64.whl
@@ -1772,7 +1772,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-64-2.34-h087de78_3.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://download-r2.pytorch.org/whl/cu134/torch-2.15.0%2Bcu134-cp313-cp313-manylinux_2_28_x86_64.whl
       - pypi: https://download-r2.pytorch.org/whl/cu134/torchvision-0.29.2%2Bcu134-py3-none-manylinux_2_28_x86_64.whl
@@ -2051,7 +2051,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.51.36247-hb06f545_44.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/vcomp14-14.51.36247-h1c3f1cb_44.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://download-r2.pytorch.org/whl/cu134/torch-2.15.0%2Bcu134-cp313-cp313-win_amd64.whl
       - pypi: https://download-r2.pytorch.org/whl/cu134/torchvision-0.29.2%2Bcu134-py3-none-win_amd64.whl
@@ -2423,7 +2423,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-64-2.34-h087de78_3.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://files.pythonhosted.org/packages/01/ad/15231771ae8631f4ce56830fba6f9a4c36428e5818121e14f1587dc5b88a/jupyter_builder-1.3.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl
@@ -2798,7 +2798,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-64-2.34-h087de78_3.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://files.pythonhosted.org/packages/01/ad/15231771ae8631f4ce56830fba6f9a4c36428e5818121e14f1587dc5b88a/jupyter_builder-1.3.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl
@@ -3173,7 +3173,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-64-2.34-h087de78_3.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://files.pythonhosted.org/packages/01/ad/15231771ae8631f4ce56830fba6f9a4c36428e5818121e14f1587dc5b88a/jupyter_builder-1.3.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl
@@ -3548,7 +3548,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-64-2.34-h087de78_3.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://files.pythonhosted.org/packages/01/ad/15231771ae8631f4ce56830fba6f9a4c36428e5818121e14f1587dc5b88a/jupyter_builder-1.3.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl
@@ -3923,7 +3923,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-64-2.34-h087de78_3.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/04/96/92447566d16df59b2a776c0fb82dbc4d9e07cd95062562af01e408583fc4/itsdangerous-2.2.0-py3-none-any.whl
@@ -4226,7 +4226,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/tk-8.6.13-hbeba79b_4.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/zstd-1.5.7-hf451053_7.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://files.pythonhosted.org/packages/01/ad/15231771ae8631f4ce56830fba6f9a4c36428e5818121e14f1587dc5b88a/jupyter_builder-1.3.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/03/bd/a1a721ab8da5632c811caf56b7735646a440eddbbf6e57817ae1a900c9c9/numpy-2.5.5-cp313-cp313-macosx_14_0_arm64.whl
@@ -4485,7 +4485,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.51.36247-hb06f545_44.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/vcomp14-14.51.36247-h1c3f1cb_44.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://files.pythonhosted.org/packages/01/ad/15231771ae8631f4ce56830fba6f9a4c36428e5818121e14f1587dc5b88a/jupyter_builder-1.3.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/01/bc/e0a7b84af04ec02d73a48aa71f091e1e4a2107e3074b7ce12195b66901f4/propcache-0.5.4-cp313-cp313-win_amd64.whl
@@ -4742,7 +4742,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.51.36247-hb06f545_44.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/vcomp14-14.51.36247-h1c3f1cb_44.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://files.pythonhosted.org/packages/01/ad/15231771ae8631f4ce56830fba6f9a4c36428e5818121e14f1587dc5b88a/jupyter_builder-1.3.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/01/bc/e0a7b84af04ec02d73a48aa71f091e1e4a2107e3074b7ce12195b66901f4/propcache-0.5.4-cp313-cp313-win_amd64.whl
@@ -4999,7 +4999,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.51.36247-hb06f545_44.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/vcomp14-14.51.36247-h1c3f1cb_44.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://files.pythonhosted.org/packages/01/ad/15231771ae8631f4ce56830fba6f9a4c36428e5818121e14f1587dc5b88a/jupyter_builder-1.3.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/01/bc/e0a7b84af04ec02d73a48aa71f091e1e4a2107e3074b7ce12195b66901f4/propcache-0.5.4-cp313-cp313-win_amd64.whl
@@ -5256,7 +5256,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.51.36247-hb06f545_44.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/vcomp14-14.51.36247-h1c3f1cb_44.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://files.pythonhosted.org/packages/01/ad/15231771ae8631f4ce56830fba6f9a4c36428e5818121e14f1587dc5b88a/jupyter_builder-1.3.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/01/bc/e0a7b84af04ec02d73a48aa71f091e1e4a2107e3074b7ce12195b66901f4/propcache-0.5.4-cp313-cp313-win_amd64.whl
@@ -5513,7 +5513,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.52.37029-hfcedb63_45.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/vcomp14-14.52.37029-h54d7a3b_45.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://files.pythonhosted.org/packages/01/bc/e0a7b84af04ec02d73a48aa71f091e1e4a2107e3074b7ce12195b66901f4/propcache-0.5.4-cp313-cp313-win_amd64.whl
       - pypi: https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl
@@ -5878,7 +5878,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-64-2.34-h087de78_3.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://files.pythonhosted.org/packages/01/ad/15231771ae8631f4ce56830fba6f9a4c36428e5818121e14f1587dc5b88a/jupyter_builder-1.3.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl
@@ -6230,7 +6230,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.51.36247-hb06f545_44.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/vcomp14-14.51.36247-h1c3f1cb_44.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://files.pythonhosted.org/packages/01/ad/15231771ae8631f4ce56830fba6f9a4c36428e5818121e14f1587dc5b88a/jupyter_builder-1.3.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/01/bc/e0a7b84af04ec02d73a48aa71f091e1e4a2107e3074b7ce12195b66901f4/propcache-0.5.4-cp313-cp313-win_amd64.whl
@@ -6687,7 +6687,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-64-2.34-h087de78_3.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://download-r2.pytorch.org/whl/triton_xpu-3.9.1-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://download-r2.pytorch.org/whl/xpu/torch-2.15.0%2Bxpu-cp313-cp313-manylinux_2_28_x86_64.whl
@@ -6965,7 +6965,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.52.37029-hfcedb63_45.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/vcomp14-14.52.37029-h54d7a3b_45.conda
       - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
-      - pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+      - pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
       - pypi: git+https://github.com/huggingface/diffusers.git?rev=578c9b2c6636ab2424a0e56186268b83623656b2#578c9b2c6636ab2424a0e56186268b83623656b2
       - pypi: https://download-r2.pytorch.org/whl/triton_xpu-3.9.1-cp312-abi3-win_amd64.whl
       - pypi: https://download-r2.pytorch.org/whl/xpu/torch-2.15.0%2Bxpu-cp313-cp313-win_amd64.whl
@@ -10871,9 +10871,9 @@ packages:
 - pypi: git+https://github.com/KellerJordan/Muon.git?rev=f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd#f90a42b28e00b8d9d2d05865fe90d9f39abcbcbd
   name: muon-optimizer
   version: 0.1.0
-- pypi: git+https://github.com/Nerogar/mgds.git?rev=d9bc8ce9199c4cbce20777e46d866c92c4842314#d9bc8ce9199c4cbce20777e46d866c92c4842314
+- pypi: git+https://github.com/Nerogar/mgds.git?rev=9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c#9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c
   name: mgds
-  version: 0.1.dev178+gd9bc8ce91
+  version: 0.1.dev179+g9a8e1970f
   requires_dist:
   - torch>=2.14.1
   - torchvision>=0.29

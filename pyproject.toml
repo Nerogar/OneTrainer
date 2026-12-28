@@ -41,7 +41,7 @@ dependencies = [
     "pooch==1.9.0",
 
     # data loader
-    "mgds @ git+https://github.com/Nerogar/mgds.git@d9bc8ce9199c4cbce20777e46d866c92c4842314",
+    "mgds @ git+https://github.com/Nerogar/mgds.git@9a8e1970fbbf293607f7c19a7ba3faf42c2e9d0c",
 
     # optimizers
     "timm==1.0.31",
