@@ -4,6 +4,9 @@
     "model_type": "PIXART_SIGMA",
     "epochs": 100,
     "learning_rate": 0.00002,
+    "optimizer": {
+        "optimizer": "ADAFACTOR"
+    },
     "output_model_destination": "models/model",
     "output_model_format": "ORIGINAL_TRANSFORMER",
     "resolution": "1024",
