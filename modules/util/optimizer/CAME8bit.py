@@ -7,8 +7,18 @@
 # Implements cautious masking from "Cautious Optimizers: Improving Training with One Line of Code"
 #    (https://arxiv.org/abs/2411.16085)
 
+from modules.util import bf16_stochastic_rounding
 from modules.util.bf16_stochastic_rounding import add_stochastic_
 from modules.util.torch_util import torch_gc
+
+try:
+    from modules.util.triton.stochastic_rounding import (
+        sr_apply_ as _sr_triton_apply,
+        sr_can_apply as _sr_triton_can_apply,
+    )
+    _TRITON_SR = True
+except Exception:
+    _TRITON_SR = False
 
 import torch
 import torch.optim
@@ -272,22 +282,39 @@ class CAME8bit(torch.optim.Optimizer):
             mask.div_(mask.mean().clamp_(min=1e-3))
             update.mul_(mask)
 
-        # Decay weights if needed
-        if group["weight_decay"] > 0:
-            if p.dtype == torch.bfloat16 and group["stochastic_rounding"]:
-                add_stochastic_(p.data, p.data,
-                                alpha=-group["weight_decay"] * group["lr"])
-            else:
-                p.data.add_(
-                    p.data, alpha=-group["weight_decay"] * group["lr"]
-                )
-
-        # Write update
-        update.mul_(group["lr"])
-        if p.dtype == torch.bfloat16 and group["stochastic_rounding"]:
-            add_stochastic_(p.data, -update)
+        triton_sr = (
+            _TRITON_SR
+            and p.dtype == torch.bfloat16
+            and group["stochastic_rounding"]
+            and _sr_triton_can_apply(p.data, bf16_stochastic_rounding.get_generator())
+        )
+        if triton_sr:
+            # Fused triton path: wd + update in fp32, then a single SR round
+            update.mul_(group["lr"])
+            _sr_triton_apply(
+                p, p,
+                wd_mode=1 if group["weight_decay"] > 0 else 0,
+                wd_alpha=-group["weight_decay"] * group["lr"],
+                update_mode=2, update=update,
+                generator=bf16_stochastic_rounding.get_generator(),
+            )
         else:
-            p.data.add_(-update)
+            # Decay weights if needed
+            if group["weight_decay"] > 0:
+                if p.dtype == torch.bfloat16 and group["stochastic_rounding"]:
+                    add_stochastic_(p.data, p.data,
+                                    alpha=-group["weight_decay"] * group["lr"])
+                else:
+                    p.data.add_(
+                        p.data, alpha=-group["weight_decay"] * group["lr"]
+                    )
+
+            # Write update
+            update.mul_(group["lr"])
+            if p.dtype == torch.bfloat16 and group["stochastic_rounding"]:
+                add_stochastic_(p.data, -update)
+            else:
+                p.data.add_(-update)
 
     @torch.no_grad()
     def step(self, closure=None):

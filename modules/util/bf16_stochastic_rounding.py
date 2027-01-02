@@ -9,6 +9,10 @@ def set_seed(seed: int, device: torch.device):
         generator = torch.Generator(device=device)
     generator.manual_seed(seed)
 
+def get_generator() -> torch.Generator | None:
+    """The module generator (None until set_seed); used by the Triton."""
+    return generator
+
 def copy_stochastic_(target: Tensor, source: Tensor):
     """
     copies source into target using stochastic rounding

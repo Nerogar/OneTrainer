@@ -6,7 +6,17 @@
 
 import math
 
+from modules.util import bf16_stochastic_rounding
 from modules.util.bf16_stochastic_rounding import addcdiv_stochastic_
+
+try:
+    from modules.util.triton.stochastic_rounding import (
+        sr_apply_ as _sr_triton_apply,
+        sr_can_apply as _sr_triton_can_apply,
+    )
+    _TRITON_SR = True
+except Exception:
+    _TRITON_SR = False
 
 import torch
 from torch import Tensor
@@ -79,8 +89,17 @@ def step_adamw_parameter(self, p, group, i):
     # update step
     step_t += 1
 
-    # Perform stepweight decay
-    p.mul_(1 - group["lr"] * group["weight_decay"])
+    # Fused triton path: wd + update in fp32, then a single SR round, in one
+    # kernel; skip the separate mul_.
+    triton_sr = (
+        _TRITON_SR
+        and p.dtype == torch.bfloat16
+        and self.stochastic_rounding
+        and _sr_triton_can_apply(p, bf16_stochastic_rounding.get_generator())
+    )
+    if not triton_sr:
+        # Perform stepweight decay
+        p.mul_(1 - group["lr"] * group["weight_decay"])
 
     # Decay the first and second moment running average coefficient
     exp_avg.lerp_(grad, 1 - beta1)
@@ -115,7 +134,16 @@ def step_adamw_parameter(self, p, group, i):
             ).add_(group["eps"] / step_size_neg)
 
         if p.dtype == torch.bfloat16 and self.stochastic_rounding:
-            addcdiv_stochastic_(p, exp_avg, denom)
+            if triton_sr:
+                _sr_triton_apply(
+                    p, p,
+                    wd_mode=2,
+                    wd_mul=1 - group["lr"] * group["weight_decay"],
+                    update_mode=1, t1=exp_avg, t2=denom, update_value=1.0,
+                    generator=bf16_stochastic_rounding.get_generator(),
+                )
+            else:
+                addcdiv_stochastic_(p, exp_avg, denom)
         else:
             p.addcdiv_(exp_avg, denom)
     else:
@@ -141,7 +169,17 @@ def step_adamw_parameter(self, p, group, i):
             denom = (exp_avg_sq.sqrt() / bias_correction2_sqrt).add_(group["eps"])
 
         if p.dtype == torch.bfloat16 and self.stochastic_rounding:
-            addcdiv_stochastic_(p, exp_avg, denom, value=-step_size)
+            if triton_sr:
+                _sr_triton_apply(
+                    p, p,
+                    wd_mode=2,
+                    wd_mul=1 - group["lr"] * group["weight_decay"],
+                    update_mode=1, t1=exp_avg, t2=denom,
+                    update_value=-step_size,
+                    generator=bf16_stochastic_rounding.get_generator(),
+                )
+            else:
+                addcdiv_stochastic_(p, exp_avg, denom, value=-step_size)
         else:
             p.addcdiv_(exp_avg, denom, value=-step_size)
 

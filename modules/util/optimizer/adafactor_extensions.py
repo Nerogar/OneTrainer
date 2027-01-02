@@ -6,7 +6,17 @@
 
 import math
 
+from modules.util import bf16_stochastic_rounding
 from modules.util.bf16_stochastic_rounding import copy_stochastic_
+
+try:
+    from modules.util.triton.stochastic_rounding import (
+        sr_apply_ as _sr_triton_apply,
+        sr_can_apply as _sr_triton_can_apply,
+    )
+    _TRITON_SR = True
+except Exception:
+    _TRITON_SR = False
 
 import torch
 
@@ -90,7 +100,14 @@ def step_adafactor_parameter(self, p, group, i):
     p_data_fp32.add_(-update)
 
     if p.dtype == torch.bfloat16 and self.stochastic_rounding:
-        copy_stochastic_(p, p_data_fp32)
+        if _TRITON_SR and _sr_triton_can_apply(p, bf16_stochastic_rounding.get_generator()):
+            # Fused SR copy with in-kernel philox noise
+            _sr_triton_apply(
+                p, p_data_fp32,
+                generator=bf16_stochastic_rounding.get_generator(),
+            )
+        else:
+            copy_stochastic_(p, p_data_fp32)
     elif p.dtype in {torch.float16, torch.bfloat16}:
         p.copy_(p_data_fp32)
     else:
