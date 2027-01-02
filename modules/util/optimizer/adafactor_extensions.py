@@ -10,10 +10,8 @@ from modules.util import bf16_stochastic_rounding
 from modules.util.bf16_stochastic_rounding import copy_stochastic_
 
 try:
-    from modules.util.triton.stochastic_rounding import (
-        sr_apply_ as _sr_triton_apply,
-        sr_can_apply as _sr_triton_can_apply,
-    )
+    from modules.util.triton.stochastic_rounding import sr_apply_ as _sr_triton_apply
+    from modules.util.triton.stochastic_rounding import sr_can_apply as _sr_triton_can_apply
     _TRITON_SR = True
 except Exception:
     _TRITON_SR = False

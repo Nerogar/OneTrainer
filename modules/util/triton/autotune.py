@@ -17,10 +17,13 @@ import hashlib
 import json
 
 import torch
+
 import triton
 from triton.compiler.compiler import make_backend
 from triton.runtime.autotuner import (
-    Autotuner, get_cache_invalidating_env_vars, triton_key,
+    Autotuner,
+    get_cache_invalidating_env_vars,
+    triton_key,
 )
 from triton.runtime.cache import get_cache_manager
 from triton.runtime.driver import driver
@@ -65,7 +68,7 @@ class _RestoreState:
             self._snap = [t.clone() for t in self.tensors]
 
     def post(self, kwargs, exception):
-        for t, s in zip(self.tensors, self._snap):
+        for t, s in zip(self.tensors, self._snap, strict=True):
             t.copy_(s)
         self._snap = []
 

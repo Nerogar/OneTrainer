@@ -30,12 +30,12 @@ WD_MODE / UPDATE_MODE select the op forms:
 from __future__ import annotations
 
 import torch
+
 import triton
 import triton.language as tl
 
-from .autotune import _RestoreState, _autotune_do_bench, sr_configs
+from .autotune import _autotune_do_bench, _RestoreState, sr_configs
 from .rng import extract_philox_draws, philox_stride
-
 
 # In-place writes into p: restore p around every autotune config trial.
 _SR_STATE = _RestoreState()
